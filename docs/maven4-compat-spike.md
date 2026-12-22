@@ -15,8 +15,9 @@ Verify whether a Maven 3 core extension compiled against `maven-core:3.10.2` sti
 
 ## What was executed
 
+The spike code has since been removed from the repository. The last commit that contains it is `5eab09e`, under `spikes/maven4-compat`. The commands below were run from there, followed by `diff /tmp/maven3.txt /tmp/maven4.txt`.
+
 ```shell
-cd spikes/maven4-compat
 cd spikes/maven4-compat
 mvn -B -ntp install
 cd fixture
@@ -87,13 +88,9 @@ Practical implications for the follow-up work:
 
 ## Reproduction
 
-The sources in `spikes/maven4-compat` are sufficient to reproduce both runs:
+The spike code was removed from the repository after the decision was taken. To reproduce both runs, check out commit `5eab09e`, the last one that contains `spikes/maven4-compat`, in a separate worktree and run the commands from [What was executed](#what-was-executed) there:
 
 ```shell
-cd spikes/maven4-compat
-mvn -B -ntp install
-cd fixture
-mvn -B -ntp -Dspike.callbacks.file=/tmp/maven3.txt clean validate
-/path/to/apache-maven-4.0.0-rc-7/bin/mvn -B -ntp -Dspike.callbacks.file=/tmp/maven4.txt clean validate
-diff /tmp/maven3.txt /tmp/maven4.txt
+git worktree add ../mvn-ding-spike 5eab09e
+cd ../mvn-ding-spike
 ```
