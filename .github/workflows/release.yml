@@ -50,7 +50,7 @@ jobs:
 
       - name: Build, test and stage the artifacts
         run: |
-          mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$RELEASE_VERSION" -DgenerateBackupPoms=false
+          mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$RELEASE_VERSION" -DgenerateBackupPoms=false -DupdateBuildOutputTimestampPolicy=never
           mvn -B -ntp -Prelease clean deploy -Dit.excludedGroups=benchmark
 
       - name: Sign and upload to the Central Portal
@@ -63,7 +63,7 @@ jobs:
           JRELEASER_MAVENCENTRAL_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_PASSWORD }}
         run: mvn -B -ntp -Prelease jreleaser:deploy
 
-      - name: Create GitHub Release with generated notes
+      - name: Create draft GitHub Release with generated notes
         env:
           JRELEASER_GITHUB_TOKEN: ${{ github.token }}
         run: mvn -B -ntp -Prelease jreleaser:release

@@ -6,7 +6,7 @@
 
   <groupId>dev.omatheusmesmo</groupId>
   <artifactId>mvn-ding</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-SNAPSHOT</version>
   <packaging>jar</packaging>
 
   <name>mvn-ding</name>
@@ -45,6 +45,7 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.build.outputTimestamp>2026-12-22T00:00:00Z</project.build.outputTimestamp>
     <maven.compiler.release>17</maven.compiler.release>
     <maven.version>3.10.2</maven.version>
     <slf4j.version>2.0.20</slf4j.version>
@@ -214,6 +215,7 @@
                 <release>
                   <github>
                     <enabled>true</enabled>
+                    <draft>true</draft>
                     <owner>omatheusmesmo</owner>
                     <name>mvn-ding</name>
                     <branch>main</branch>
