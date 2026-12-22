@@ -24,7 +24,7 @@ Maven 3.10 and later loads core extensions from `~/.m2/extensions.xml` for every
 </extensions>
 ```
 
-Maven resolves mvn-ding and its dependencies from Maven Central on the first build. It then applies to all your projects. This is the easiest option for an individual user; it adds about 130–190 ms median startup overhead in our Maven 3.10 CI benchmark.
+Maven resolves mvn-ding from Maven Central on the first build. The jar is self-contained, with no runtime dependencies. It then applies to all your projects. This is the easiest option for an individual user; it adds about 130 to 190 ms median startup overhead in our Maven 3.10 CI benchmark.
 
 ### Per project: `.mvn/extensions.xml`
 
@@ -40,7 +40,7 @@ Add this to the project (or multi-module root):
 </extensions>
 ```
 
-Maven resolves the artifact and dependencies on the first build. This setting travels with the project so the whole team gets the extension. It adds about 130–190 ms median startup overhead in our Maven 3.10 CI benchmark.
+Maven resolves the artifact on the first build; the jar is self-contained, with no runtime dependencies. This setting travels with the project so the whole team gets the extension. It adds about 130 to 190 ms median startup overhead in our Maven 3.10 CI benchmark.
 
 ### Per Maven installation: `conf/extensions.xml`
 
@@ -48,7 +48,7 @@ Maven also reads `conf/extensions.xml` from its installation directory. Put the 
 
 ### Advanced: `lib/ext`
 
-For older Maven versions or to minimize startup overhead, copy the release jar and all runtime dependencies into Maven's `lib/ext`. This has about 12 ms median startup overhead in our CI benchmark. The mvn-ding jar is not shaded, so it needs its dependencies alongside it.
+For older Maven versions or to minimize startup overhead, copy the release jar into Maven's `lib/ext`. This has about 12 ms median startup overhead in our CI benchmark. That single jar is all you need, because mvn-ding has no runtime dependencies.
 
 For one-off command-line use, Maven supports `maven.ext.class.path`:
 
@@ -56,11 +56,11 @@ For one-off command-line use, Maven supports `maven.ext.class.path`:
 mvn -Dmaven.ext.class.path=/path/to/mvn-ding-0.1.0.jar validate
 ```
 
-This option does not resolve dependencies from Maven Central; provide the extension's runtime dependencies on the class path too.
+This option does not download anything from Maven Central, so point it at a local copy of the jar. No other jars are needed.
 
 ## Configuration
 
-Create `.mvn/ding.properties` in the project root. Settings are resolved in this order: Maven user properties (`-Dding.*`), environment variables, then this file.
+Create `.mvn/ding.properties` in the project root.
 
 ```properties
 ding.mode=auto
@@ -90,7 +90,7 @@ The title and body are the same across platforms. The desktop decides the popup'
 | --- | --- | --- | --- |
 | Success | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` |
 | Failure | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` |
-| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules` |
+| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` |
 
 On Linux, the icon is selected from the desktop theme when available, with a bundled icon fallback. macOS does not allow the extension to set a notification icon. Windows uses the application's toast presentation. Native rendering varies with the desktop theme and notification settings.
 
@@ -99,7 +99,7 @@ Each result has a distinct sound: completion, error, and warning. The system sou
 ## Behavior and limitations
 
 - Build events are summarized in memory. The extension does not make network requests itself; Maven may access repositories to resolve extensions and ordinary project dependencies.
-- CI measures Maven 3.10 extension loading at about 130–190 ms median through `.mvn/extensions.xml` and about 12 ms through `lib/ext`. Shared runner variance is high.
+- CI measures Maven 3.10 extension loading at about 130 to 190 ms median through `.mvn/extensions.xml` and about 12 ms through `lib/ext`. Shared runner variance is high.
 - On macOS, notifications cannot set an icon. Linux icon detection checks common theme locations. Windows toast delivery is launched without waiting; macOS and Windows are covered by fake-runner tests, while end-to-end notification tests run on Linux.
 - `-q` hides the terminal line. mvnd is not tested.
 - A runtime too old for the extension's Java baseline may load Maven without loading the extension, with no explicit warning.
