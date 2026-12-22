@@ -13,6 +13,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Sounds and icons come from the system first. Sound preference: the notification daemon when it can play sounds, then
  * the system sound theme, then the bundled sounds. Icons come from the installed themes, then the bundled ones.
+ *
+ * <p>Sound players are chained in a shell, so one that is missing or fails hands over to the next one without the build
+ * waiting for the sound to end.
  */
 public final class LinuxNotifier implements Notifier {
 
@@ -22,6 +25,8 @@ public final class LinuxNotifier implements Notifier {
             "--dest", "org.freedesktop.Notifications",
             "--object-path", "/org/freedesktop/Notifications",
             "--method", "org.freedesktop.Notifications.GetCapabilities");
+    private static final String THEME_PLAYERS = "canberra-gtk-play -i \"$1\" || pw-play \"$2\" || paplay \"$2\"";
+    private static final String BUNDLED_PLAYERS = "pw-play \"$1\" || paplay \"$1\" || aplay -q \"$1\"";
 
     private final CommandRunner runner;
     private final boolean sound;
@@ -49,7 +54,7 @@ public final class LinuxNotifier implements Notifier {
         CommandResult result = runner.run(popup(notification, hint));
         if (result != CommandResult.SUCCEEDED) {
             LOGGER.debug("notify-send did not deliver the notification: {}", result);
-            if (daemonPlays) {
+            if (daemonPlays && result != CommandResult.TIMED_OUT) {
                 play(kind, event);
             }
         }
@@ -70,13 +75,13 @@ public final class LinuxNotifier implements Notifier {
     }
 
     private void play(NotificationKind kind, String event) {
-        boolean played = themeSound(event)
-                .map(file -> launch("canberra-gtk-play", "-i", event) || playFile(file))
+        boolean started = themeSound(event)
+                .map(file -> playFirstThatWorks(THEME_PLAYERS, event, file.toString()))
                 .orElseGet(() -> bundled.sound(kind)
-                        .map(file -> playFile(file) || launch("aplay", "-q", file.toString()))
+                        .map(file -> playFirstThatWorks(BUNDLED_PLAYERS, file.toString()))
                         .orElse(false));
-        if (!played) {
-            LOGGER.debug("No sound player available");
+        if (!started) {
+            LOGGER.debug("No sound could be played");
         }
     }
 
@@ -88,12 +93,10 @@ public final class LinuxNotifier implements Notifier {
                 .findFirst();
     }
 
-    private boolean playFile(Path file) {
-        return launch("pw-play", file.toString()) || launch("paplay", file.toString());
-    }
-
-    private boolean launch(String... command) {
-        return runner.launch(List.of(command), Map.of());
+    private boolean playFirstThatWorks(String players, String... arguments) {
+        List<String> command = Stream.concat(Stream.of("/bin/sh", "-c", players, "sh"), Stream.of(arguments))
+                .toList();
+        return runner.launch(command, Map.of());
     }
 
     private String icon(NotificationKind kind) {
