@@ -10,8 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -44,7 +47,8 @@ class DesktopNotifiersTest {
     }
 
     @Test
-    void linuxPlaysADifferentSoundForEachResult() throws IOException {
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxPlaysADifferentSoundForEachResult() throws Exception {
         installSystemSounds();
         RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
         LinuxNotifier notifier = linux(runner, true);
@@ -53,34 +57,81 @@ class DesktopNotifiersTest {
         notifier.send(FAILURE);
         notifier.send(SLOW);
 
+        fakePlayer("canberra-gtk-play", 0);
         assertEquals(
                 List.of(
-                        List.of("canberra-gtk-play", "-i", "complete"),
-                        List.of("canberra-gtk-play", "-i", "dialog-error"),
-                        List.of("canberra-gtk-play", "-i", "dialog-warning")),
-                runner.launched);
+                        "canberra-gtk-play -i complete",
+                        "canberra-gtk-play -i dialog-error",
+                        "canberra-gtk-play -i dialog-warning"),
+                playLaunched(runner));
     }
 
     @Test
-    void linuxFallsBackToTheNextSoundPlayer() throws IOException {
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxSkipsMissingSoundPlayers() throws Exception {
         installSystemSounds();
-        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED, "canberra-gtk-play", "pw-play");
+        fakePlayer("paplay", 0);
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
 
         linux(runner, true).send(SUCCESS);
 
-        assertEquals("paplay", runner.launched.get(0).get(0));
-        assertEquals(1, runner.launched.size());
+        assertEquals(List.of("paplay " + systemSound("complete")), playLaunched(runner));
     }
 
     @Test
-    void linuxStillShowsThePopupWithoutAnySoundPlayer() {
-        RecordingRunner runner =
-                new RecordingRunner(CommandResult.SUCCEEDED, "canberra-gtk-play", "pw-play", "paplay", "aplay");
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxFallsThroughSoundPlayersThatStartAndFail() throws Exception {
+        installSystemSounds();
+        fakePlayer("canberra-gtk-play", 1);
+        fakePlayer("pw-play", 1);
+        fakePlayer("paplay", 0);
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
+
+        linux(runner, true).send(SUCCESS);
+
+        assertEquals(
+                List.of(
+                        "canberra-gtk-play -i complete",
+                        "pw-play " + systemSound("complete"),
+                        "paplay " + systemSound("complete")),
+                playLaunched(runner));
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxFallsThroughToAplayForTheBundledSound() throws Exception {
+        fakePlayer("pw-play", 1);
+        fakePlayer("paplay", 1);
+        fakePlayer("aplay", 0);
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
+
+        linux(runner, true).send(SUCCESS);
+
+        Path extracted = directory.resolve("cache/success.wav");
+        assertEquals(
+                List.of("pw-play " + extracted, "paplay " + extracted, "aplay -q " + extracted),
+                playLaunched(runner));
+    }
+
+    @Test
+    void linuxStillShowsThePopupWhenNoSoundCanBeStarted() {
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED, "/bin/sh");
 
         linux(runner, true).send(SUCCESS);
 
         assertTrue(runner.launched.isEmpty());
         assertEquals("notify-send", runner.ran.get(0).get(0));
+    }
+
+    @Test
+    void linuxDoesNotRepeatASoundTheDaemonMayAlreadyBePlaying() throws IOException {
+        installSystemSounds();
+        RecordingRunner runner = new RecordingRunner(CommandResult.TIMED_OUT);
+        runner.capabilities = "(['sound'],)";
+
+        linux(runner, true).send(SUCCESS);
+
+        assertTrue(runner.launched.isEmpty());
     }
 
     @Test
@@ -158,24 +209,28 @@ class DesktopNotifiersTest {
     }
 
     @Test
-    void linuxPlaysItselfWhenTheCapableDaemonCannotShowTheNotification() throws IOException {
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxPlaysItselfWhenTheCapableDaemonCannotShowTheNotification() throws Exception {
         installSystemSounds();
         RecordingRunner runner = new RecordingRunner(CommandResult.FAILED);
         runner.capabilities = "(['sound'],)";
 
         linux(runner, true).send(SUCCESS);
 
-        assertEquals("canberra-gtk-play", runner.launched.get(0).get(0));
+        fakePlayer("canberra-gtk-play", 0);
+        assertEquals(List.of("canberra-gtk-play -i complete"), playLaunched(runner));
     }
 
     @Test
-    void linuxUsesTheBundledSoundOnlyWithoutSystemSounds() throws IOException {
+    @DisabledOnOs(OS.WINDOWS)
+    void linuxUsesTheBundledSoundOnlyWithoutSystemSounds() throws Exception {
         RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
 
         linux(runner, true).send(SUCCESS);
 
         Path extracted = directory.resolve("cache/success.wav");
-        assertEquals(List.of(List.of("pw-play", extracted.toString())), runner.launched);
+        fakePlayer("pw-play", 0);
+        assertEquals(List.of("pw-play " + extracted), playLaunched(runner));
         assertTrue(Files.size(extracted) > 1000);
     }
 
@@ -279,6 +334,26 @@ class DesktopNotifiersTest {
         Files.createFile(sounds.resolve("complete.oga"));
         Files.createFile(sounds.resolve("dialog-error.oga"));
         Files.createFile(sounds.resolve("dialog-warning.oga"));
+    }
+
+    private Path systemSound(String event) {
+        return directory.resolve("share/sounds/freedesktop/stereo/" + event + ".oga");
+    }
+
+    private void fakePlayer(String name, int exitStatus) throws IOException {
+        Path player = Files.createDirectories(directory.resolve("bin")).resolve(name);
+        Files.writeString(player, "#!/bin/sh\necho \"" + name + " $*\" >> '" + directory.resolve("calls.log")
+                + "'\nexit " + exitStatus + "\n");
+        assertTrue(player.toFile().setExecutable(true));
+    }
+
+    private List<String> playLaunched(RecordingRunner runner) throws IOException, InterruptedException {
+        for (List<String> command : runner.launched) {
+            ProcessBuilder builder = new ProcessBuilder(command).inheritIO();
+            builder.environment().put("PATH", directory.resolve("bin").toString());
+            assertTrue(builder.start().waitFor(5, TimeUnit.SECONDS), command.toString());
+        }
+        return Files.readAllLines(directory.resolve("calls.log"));
     }
 
     private LinuxNotifier linux(CommandRunner runner, boolean sound) {

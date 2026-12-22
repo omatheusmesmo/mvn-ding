@@ -48,6 +48,24 @@ class ProcessCommandRunnerTest {
     }
 
     @Test
+    void commandsShareOneBudgetInsteadOfGettingOneEach() {
+        assertTimeoutPreemptively(Duration.ofMillis(1800), () -> {
+            assertEquals(CommandResult.TIMED_OUT, runner.run(List.of("sleep", "30")));
+            assertEquals(CommandResult.TIMED_OUT, runner.run(List.of("sleep", "30")));
+        });
+    }
+
+    @Test
+    void slowQueryLeavesTimeForTheNextCommand() {
+        ProcessCommandRunner shared = new ProcessCommandRunner(Duration.ofSeconds(2));
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            assertTrue(shared.query(List.of("sleep", "30")).isEmpty());
+            assertEquals(CommandResult.SUCCEEDED, shared.run(List.of("sleep", "0.3")));
+        });
+    }
+
+    @Test
     void launchDoesNotWaitForTheCommand() {
         boolean launched = assertTimeoutPreemptively(
                 Duration.ofSeconds(2), () -> runner.launch(List.of("sleep", "3"), Map.of()));

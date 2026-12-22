@@ -6,7 +6,7 @@ import java.util.Optional;
 
 public interface CommandRunner {
 
-    /** Runs the command and waits for it, killing it when it exceeds the runner timeout. */
+    /** Runs the command and waits for it, killing it when it exceeds the time the runner has left. */
     CommandResult run(List<String> command);
 
     /** Runs a command with a short output, returning it only when the command succeeds in time. */

@@ -22,8 +22,8 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DingLifecycleParticipant.class);
     private static final String CONFIGURATION_FILE = ".mvn/ding.properties";
-    private static final Duration NOTIFIER_TIMEOUT = Duration.ofSeconds(1);
-    private static final Duration DELIVERY_DEADLINE = NOTIFIER_TIMEOUT.plusMillis(200);
+    private static final Duration COMMAND_BUDGET = Duration.ofSeconds(1);
+    private static final Duration DELIVERY_DEADLINE = COMMAND_BUDGET.plusMillis(200);
 
     private BuildEventListener listener;
 
@@ -77,7 +77,7 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
             DesktopNotifiers
                     .forOperatingSystem(
                             operatingSystem,
-                            new ProcessCommandRunner(NOTIFIER_TIMEOUT),
+                            new ProcessCommandRunner(COMMAND_BUDGET),
                             plan.sound(),
                             System.getenv(),
                             System.getProperty("user.home"))
