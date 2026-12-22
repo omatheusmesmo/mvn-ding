@@ -79,7 +79,7 @@ class DingIT {
 
         MavenFixture.Run run = fixture.build(Map.of(), "compile");
 
-        assertNotEquals(0, run.exitCode(), run.output());
+        assertFailedOnTheBrokenSource(run);
         assertEquals(1, run.pluginLines().size(), run.output());
         assertTrue(run.pluginLines().get(0).startsWith("[WARNING] [mvn-ding] broken: build failed"), run.output());
         assertTrue(run.pluginLines().get(0).contains("broken (compiler:compile)"), run.output());
@@ -93,7 +93,10 @@ class DingIT {
 
         MavenFixture.Run run = fixture.build(Map.of(), "compile", "-T", "4", "--fail-at-end");
 
-        assertNotEquals(0, run.exitCode(), run.output());
+        assertFailedOnTheBrokenSource(run);
+        for (String module : List.of("alpha", "beta", "gamma")) {
+            assertTrue(run.output().lines().anyMatch(line -> line.matches(".* " + module + " .*SUCCESS.*")), run.output());
+        }
         assertEquals(1, run.pluginLines().size(), run.output());
         assertTrue(fixture.popups().contains("broken: compilation failed (compiler:compile)"), fixture.toolCalls());
         assertTrue(fixture.popups().contains("5 modules"), fixture.toolCalls());
@@ -148,8 +151,9 @@ class DingIT {
 
         MavenFixture.Run run = fixture.build(AGENT, "compile");
 
-        assertNotEquals(0, run.exitCode(), run.output());
+        assertFailedOnTheBrokenSource(run);
         assertEquals(1, run.pluginLines().size(), run.output());
+        assertTrue(run.pluginLines().get(0).contains("broken (compiler:compile)"), run.output());
         assertEquals("", fixture.toolCalls());
     }
 
@@ -168,7 +172,7 @@ class DingIT {
 
         MavenFixture.Run run = fixture.build(Map.of(), "compile", "-Dding.mode=off");
 
-        assertNotEquals(0, run.exitCode(), run.output());
+        assertFailedOnTheBrokenSource(run);
         assertEquals(List.of(), run.pluginLines(), run.output());
         assertEquals("", fixture.toolCalls());
     }
@@ -199,5 +203,11 @@ class DingIT {
 
         assertEquals(0, run.exitCode(), run.output());
         assertEquals(List.of(), run.pluginLines(), run.output());
+    }
+
+    private static void assertFailedOnTheBrokenSource(MavenFixture.Run run) {
+        assertNotEquals(0, run.exitCode(), run.output());
+        assertTrue(run.output().contains("on project broken: Compilation failure"), run.output());
+        assertTrue(run.output().contains("reached end of file while parsing"), run.output());
     }
 }

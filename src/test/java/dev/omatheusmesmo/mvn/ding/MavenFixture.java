@@ -123,6 +123,9 @@ final class MavenFixture {
         for (String module : modules) {
             write(module + "/pom.xml", pom(module, "jar", ""));
         }
+        for (String module : healthy) {
+            write(module + "/src/main/java/Healthy.java", "class Healthy {}");
+        }
         write("broken/src/main/java/Broken.java", "class Broken {");
     }
 
@@ -220,7 +223,7 @@ final class MavenFixture {
                   <version>1.0.0</version>
                   <packaging>%s</packaging>
                   <properties>
-                    <maven.compiler.release>25</maven.compiler.release>
+                    <maven.compiler.release>17</maven.compiler.release>
                     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
                   </properties>
                   %s
