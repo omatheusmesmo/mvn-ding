@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public final class AgentDetector {
 
@@ -25,7 +26,8 @@ public final class AgentDetector {
             new MarkerGroup(GEMINI_CLI, "GEMINI_CLI"),
             new MarkerGroup(COPILOT_CLI, "COPILOT_CLI"));
 
-    private static final List<String> GENERIC_MARKERS = List.of("AI_AGENT", "AGENT");
+    private static final String DECLARED_AGENT_MARKER = "AI_AGENT";
+    private static final String HINTED_AGENT_MARKER = "AGENT";
 
     private AgentDetector() {
     }
@@ -57,10 +59,10 @@ public final class AgentDetector {
     }
 
     private static Optional<String> detectGeneric(Map<String, String> environment) {
-        List<String> names = GENERIC_MARKERS.stream()
-                .map(environment::get)
-                .filter(AgentDetector::isPresent)
-                .map(AgentDetector::canonical)
+        Optional<String> declared = genericName(environment, DECLARED_AGENT_MARKER);
+        Optional<String> hinted = genericName(environment, HINTED_AGENT_MARKER)
+                .filter(AgentDetector::isKnown);
+        List<String> names = Stream.concat(declared.stream(), hinted.stream())
                 .distinct()
                 .toList();
 
@@ -68,9 +70,19 @@ public final class AgentDetector {
             return Optional.empty();
         }
         List<String> identified = names.stream()
-                .filter(name -> !UNKNOWN.equals(name))
+                .filter(AgentDetector::isKnown)
                 .toList();
         return Optional.of(identified.size() == 1 ? identified.get(0) : UNKNOWN);
+    }
+
+    private static Optional<String> genericName(Map<String, String> environment, String marker) {
+        return Optional.ofNullable(environment.get(marker))
+                .filter(AgentDetector::isPresent)
+                .map(AgentDetector::canonical);
+    }
+
+    private static boolean isKnown(String name) {
+        return !UNKNOWN.equals(name);
     }
 
     private static String canonical(String value) {

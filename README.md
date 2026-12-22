@@ -80,7 +80,7 @@ Settings take precedence in this order: Maven user properties (`-Dding.*`), envi
 
 In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents default to `desktop-off`: desktop delivery is disabled, while failure and slow-build terminal lines remain enabled. Set `ding.agents.<name>=on` to enable desktop notifications for that agent, or `off` to silence all output. `ding.mode=on` and `ding.mode=off` override agent policy.
 
-Recognized agent names and markers include: `kilo` (`KILO`, `KILOCODE_VERSION`), `claude-code` (`CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`), `opencode` (`OPENCODE`, `OPENCODE_SESSION_ID`), `codex` (`CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_CI`), `cursor` (`CURSOR_AGENT`, `CURSOR_CONVERSATION_ID`), `gemini-cli` (`GEMINI_CLI`), and `copilot-cli` (`COPILOT_CLI`). Generic `AI_AGENT` and `AGENT` markers are also recognized when their value names a supported agent.
+Recognized agent names and markers include: `kilo` (`KILO`, `KILOCODE_VERSION`), `claude-code` (`CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`), `opencode` (`OPENCODE`, `OPENCODE_SESSION_ID`), `codex` (`CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_CI`), `cursor` (`CURSOR_AGENT`, `CURSOR_CONVERSATION_ID`), `gemini-cli` (`GEMINI_CLI`), and `copilot-cli` (`COPILOT_CLI`). When none of those markers is set, the generic ones apply: any non-blank `AI_AGENT` value means an agent, named after its value if that is a supported agent and `unknown` otherwise, while `AGENT` counts only when its value names a supported agent. If both name different supported agents, the result is `unknown`; if only one of them names a supported agent, that name is used.
 
 ## What notifications look like
 
