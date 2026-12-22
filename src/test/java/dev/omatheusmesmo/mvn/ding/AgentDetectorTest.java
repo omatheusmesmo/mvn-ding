@@ -93,12 +93,37 @@ class AgentDetectorTest {
             "codex, codex",
             "cursor, cursor",
             "gemini-cli, gemini-cli",
-            "copilot-cli, copilot-cli",
-            "something-else, unknown"
+            "copilot-cli, copilot-cli"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
         assertEquals(expected, AgentDetector.detect(Map.of("AGENT", value)).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "true", "build-01", "something-else"})
+    void anyAiAgentValueIsAnAgent(String value) {
+        assertEquals(UNKNOWN, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "true", "build-01", "something-else", " "})
+    void bareAgentWithoutAKnownNameIsNotAnAgent(String value) {
+        assertTrue(AgentDetector.detect(Map.of("AGENT", value)).isEmpty());
+    }
+
+    @Test
+    void opencodeStaysDetectedThroughItsOwnMarker() {
+        Map<String, String> environment = Map.of("AGENT", "1", "OPENCODE", "1");
+
+        assertEquals(OPENCODE, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void knownBareAgentNameWinsOverAnUnnamedAiAgent() {
+        Map<String, String> environment = Map.of("AI_AGENT", "1", "AGENT", CODEX);
+
+        assertEquals(CODEX, AgentDetector.detect(environment).orElseThrow());
     }
 
     @Test
