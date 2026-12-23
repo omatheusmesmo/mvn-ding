@@ -139,6 +139,60 @@ class DingConfigLoaderTest {
     }
 
     @Test
+    void allAgentsPolicyCanComeFromTheFile() throws IOException {
+        DingConfig config = load("ding.agents=on", Map.of(), new Properties());
+
+        assertEquals(AgentPolicy.ON, config.policyFor("codex"));
+        assertEquals(AgentPolicy.ON, config.policyFor(AgentDetector.UNKNOWN));
+    }
+
+    @Test
+    void allAgentsPolicyFromTheEnvironmentOverridesTheFile() throws IOException {
+        DingConfig config = load("ding.agents=on", Map.of("MVN_DING_AGENTS", "off"), new Properties());
+
+        assertEquals(AgentPolicy.OFF, config.policyFor("codex"));
+    }
+
+    @Test
+    void allAgentsPolicyFromTheCommandLineOverridesEnvironmentAndFile() throws IOException {
+        DingConfig config = load(
+                "ding.agents=off",
+                Map.of("MVN_DING_AGENTS", "off"),
+                properties("ding.agents", "on"));
+
+        assertEquals(AgentPolicy.ON, config.policyFor("codex"));
+    }
+
+    @Test
+    void agentKeyWinsOverAllAgentsPolicyEvenFromAHigherSource() throws IOException {
+        DingConfig config =
+                load("ding.agents.codex=desktop-off", Map.of(), properties("ding.agents", "on"));
+
+        assertEquals(AgentPolicy.DESKTOP_OFF, config.policyFor("codex"));
+        assertEquals(AgentPolicy.ON, config.policyFor("claude-code"));
+    }
+
+    @Test
+    void agentOverrideIsNotReadAsAnAgentPolicy() throws IOException {
+        DingConfig config = load(
+                "ding.agent=on",
+                Map.of("MVN_DING_AGENT", "off"),
+                properties("ding.agent", "on"));
+
+        assertEquals(AgentPolicy.DESKTOP_OFF, config.defaultAgentPolicy());
+        assertEquals(Map.of(), config.agentPolicies());
+    }
+
+    @Test
+    void invalidAllAgentsPolicyIsIgnored() throws IOException {
+        DingConfig fallsThrough = load("ding.agents=on", Map.of("MVN_DING_AGENTS", "loud"), new Properties());
+        DingConfig nothingValid = load("ding.agents=loud", Map.of(), new Properties());
+
+        assertEquals(AgentPolicy.ON, fallsThrough.policyFor("codex"));
+        assertEquals(AgentPolicy.DESKTOP_OFF, nothingValid.policyFor("codex"));
+    }
+
+    @Test
     void malformedFileNeverFailsAndProducesDefaults() throws IOException {
         DingConfig config = load("ding.mode=off\nbroken=\\uZZZZ", Map.of(), new Properties());
 
