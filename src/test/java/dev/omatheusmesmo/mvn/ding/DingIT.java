@@ -219,6 +219,38 @@ class DingIT {
         assertEquals(List.of(), run.pluginLines(), run.output());
     }
 
+    @Test
+    void headlessSessionKeepsTheTerminalLineAndCallsNoTools() throws Exception {
+        fixture.brokenProject();
+
+        MavenFixture.Run run = fixture.build(Map.of("DISPLAY", ""), "compile", "-Dding.mode=on");
+
+        assertFailedOnTheBrokenSource(run);
+        assertEquals(1, run.pluginLines().size(), run.output());
+        assertEquals("", fixture.toolCalls());
+    }
+
+    @Test
+    void ciSessionSaysWhyOnlyInDebugOutput() throws Exception {
+        fixture.project();
+
+        MavenFixture.Run quiet = fixture.build(Map.of("CI", "true"), "validate");
+        MavenFixture.Run debug = fixture.build(Map.of("CI", "true"), "validate", "-X");
+
+        assertEquals("", fixture.toolCalls());
+        assertTrue(!quiet.output().contains("desktop delivery"), quiet.output());
+        assertTrue(debug.output().contains("desktop delivery NONE: CI=true"), debug.output());
+    }
+
+    @Test
+    void forcedModeNotifiesFromACiSession() throws Exception {
+        fixture.project();
+
+        fixture.build(Map.of("CI", "true"), "validate", "-Dding.mode=on");
+
+        assertTrue(fixture.popups().contains("Build succeeded"), fixture.toolCalls());
+    }
+
     private static void assertFailedOnTheBrokenSource(MavenFixture.Run run) {
         assertNotEquals(0, run.exitCode(), run.output());
         assertTrue(run.output().contains("on project broken: Compilation failure"), run.output());

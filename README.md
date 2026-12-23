@@ -148,6 +148,20 @@ The cause is quoted from the build, not written by mvn-ding. It is limited to on
 - mvnd 1.0.3 works when the extension is declared in the project's `.mvn/extensions.xml`: builds do not share state and each build sees the environment of the client that started it. mvnd 1.0.3 embeds Maven 3.9.11, which does not read `~/.m2/extensions.xml`, so the per-user install has no effect there. Popup symbols follow the locale the daemon was started with. See [the mvnd spike](docs/mvnd-compat-spike.md).
 - A runtime too old for the extension's Java baseline may load Maven without loading the extension, with no explicit warning.
 
+### Where desktop delivery is skipped or rerouted
+
+Before notifying, mvn-ding looks at the environment variables of the Maven process. The terminal line for failed and slow builds is not affected. `mvn -X` shows the decision and its reason.
+
+| Session | Detected by | Desktop popup and sound | With `ding.mode=on` |
+| --- | --- | --- | --- |
+| CI | `CI=true`, in any case | Skipped | Delivered |
+| SSH | `SSH_CONNECTION` or `SSH_TTY` set (`SSH_AUTH_SOCK` does not count) | Skipped, because they would appear on the remote machine | Delivered on the remote machine |
+| Claude Code cloud session | `CLAUDE_CODE_REMOTE=true` | Skipped | Delivered |
+| WSL | `WSL_DISTRO_NAME` or `WSL_INTEROP` set | Sent to Windows through `powershell.exe` | Same |
+| Headless Linux | None of `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS` set | Skipped | Still skipped: there is no desktop to reach |
+
+The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on` or `.mvn/ding.properties`. Enabling an agent with `ding.agents.<name>=on` does not override these rules. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
+
 ## Using mvn-ding with output-rewriting extensions
 
 Extensions such as [Muninn](https://github.com/maveniverse/muninn) and [Maven Silent Extension](https://mse.jerrinot.info/) reshape Maven's console output for agents. mvn-ding works next to them in either declaration order and needs no extra setting:

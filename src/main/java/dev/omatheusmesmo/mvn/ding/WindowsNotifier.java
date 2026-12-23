@@ -7,14 +7,22 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Launches the toast without waiting, because a cold PowerShell start often exceeds the notifier timeout. */
+/**
+ * Launches the toast without waiting, because a cold PowerShell start often exceeds the notifier timeout.
+ *
+ * <p>From WSL the same executable is started through Windows interop, which only passes on the variables named in
+ * {@code WSLENV}.
+ */
 public final class WindowsNotifier implements Notifier {
 
     static final String TITLE_VARIABLE = "MVN_DING_TITLE";
     static final String BODY_VARIABLE = "MVN_DING_BODY";
     static final String SOUND_VARIABLE = "MVN_DING_SOUND";
+    static final String WSL_SHARING_VARIABLE = "WSLENV";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WindowsNotifier.class);
+    private static final String SHARED_WITH_WINDOWS =
+            TITLE_VARIABLE + "/w:" + BODY_VARIABLE + "/w:" + SOUND_VARIABLE + "/pw";
     private static final String SCRIPT =
             """
             try {
@@ -41,11 +49,26 @@ public final class WindowsNotifier implements Notifier {
     private final CommandRunner runner;
     private final boolean sound;
     private final BundledAssets bundled;
+    private final Map<String, String> interop;
 
     public WindowsNotifier(CommandRunner runner, boolean sound, BundledAssets bundled) {
+        this(runner, sound, bundled, Map.of());
+    }
+
+    private WindowsNotifier(
+            CommandRunner runner, boolean sound, BundledAssets bundled, Map<String, String> interop) {
         this.runner = runner;
         this.sound = sound;
         this.bundled = bundled;
+        this.interop = interop;
+    }
+
+    static WindowsNotifier acrossWsl(
+            CommandRunner runner, boolean sound, BundledAssets bundled, String alreadyShared) {
+        String shared = alreadyShared == null || alreadyShared.isBlank()
+                ? SHARED_WITH_WINDOWS
+                : alreadyShared + ":" + SHARED_WITH_WINDOWS;
+        return new WindowsNotifier(runner, sound, bundled, Map.of(WSL_SHARING_VARIABLE, shared));
     }
 
     @Override
@@ -54,7 +77,7 @@ public final class WindowsNotifier implements Notifier {
         List<String> command = List.of(
                 "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                 SCRIPT.formatted(audio(kind), fallback(kind)));
-        Map<String, String> variables = new HashMap<>();
+        Map<String, String> variables = new HashMap<>(interop);
         variables.put(TITLE_VARIABLE, notification.title());
         variables.put(BODY_VARIABLE, notification.body());
         if (sound) {
