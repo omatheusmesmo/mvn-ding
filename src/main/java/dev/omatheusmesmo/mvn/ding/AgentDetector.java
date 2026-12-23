@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public final class AgentDetector {
@@ -35,6 +36,9 @@ public final class AgentDetector {
     public static final String DEVIN = "devin";
     public static final String OPENCLAW = "openclaw";
     public static final String COPILOT_VSCODE = "copilot-vscode";
+    public static final String AIDER = "aider";
+    public static final String CONTINUE = "continue";
+    public static final String TRAE_AGENT = "trae-agent";
     public static final String UNKNOWN = "unknown";
 
     public static final String OVERRIDE_PROPERTY = "ding.agent";
@@ -52,12 +56,18 @@ public final class AgentDetector {
         return detect(environment, null);
     }
 
+    public static Optional<String> detect(Map<String, String> environment, String override) {
+        return detect(environment, override, Optional::empty);
+    }
+
     /**
      * Detects the agent running the build. The first answer wins: the override (argument, then
      * {@code MVN_DING_AGENT}), a registered name in {@code AI_AGENT}, the vendor markers, a
-     * registered name in {@code AGENT}, and finally any other {@code AI_AGENT} value.
+     * registered name in {@code AGENT}, any other {@code AI_AGENT} value, and finally the answer of
+     * {@code ancestry}, which is asked only when nothing before it decided.
      */
-    public static Optional<String> detect(Map<String, String> environment, String override) {
+    public static Optional<String> detect(
+            Map<String, String> environment, String override, Supplier<Optional<String>> ancestry) {
         Map<String, String> variables = environment == null ? Map.of() : environment;
         Optional<String> overridden = overrideName(override)
                 .or(() -> overrideName(variables.get(OVERRIDE_VARIABLE)));
@@ -67,7 +77,8 @@ public final class AgentDetector {
         return registeredName(variables, DECLARED_AGENT_MARKER)
                 .or(() -> vendorName(variables))
                 .or(() -> registeredName(variables, HINTED_AGENT_MARKER))
-                .or(() -> unnamedAgent(variables));
+                .or(() -> unnamedAgent(variables))
+                .or(ancestry);
     }
 
     private static Optional<String> overrideName(String value) {

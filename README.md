@@ -175,7 +175,7 @@ Some agents are covered from their documentation or source only, without a check
 
 - `windsurf`: the variable is known from user reports, not from official documentation, and Cascade has since been replaced by Devin Local, which may not set it.
 - `warp`: the variable is set for runs started through the agent driver (`oz agent run` and cloud runs). No variable was found for commands the interactive Warp Agent runs, so those are not detected.
-- `cline`: `CLINE_ACTIVE` is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. `CLINE_WRAPPER_PATH` is set by the launcher of the npm Cline CLI, so other installs of the CLI and the SDK have no marker.
+- `cline`: `CLINE_ACTIVE` is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. `CLINE_WRAPPER_PATH` is set by the launcher of the npm Cline CLI. Other installs of the CLI are looked for among the [parent processes](#agents-without-a-marker), and programs built on the Cline SDK are not detected.
 - `amp`: found in the source of an older Amp release, which also sets `CLAUDECODE` (hence `amp` wins over `claude-code`); current releases still contain the variable name.
 - `qwen-code`: documented and set by its shell tool.
 - `crush`: set by its shell, for commands and hooks.
@@ -187,8 +187,7 @@ Some agents are covered from their documentation or source only, without a check
 - `openclaw`: documented for the commands of its `exec` tool; commands you type with `!` are not counted.
 - `copilot-vscode`: set on the agent terminals of GitHub Copilot in VS Code, so a build you type in one of them also counts.
 - Gemini Code Assist agent mode in VS Code runs the Gemini CLI, so its builds are expected to be detected as `gemini-cli`. Agent mode in IntelliJ has no known variable.
-- Continue sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=continue`.
-- Aider sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=aider`.
+- Continue and Aider set no variable on the commands they run. They are looked for among the [parent processes](#agents-without-a-marker); where that cannot work, name them with `MVN_DING_AGENT=continue` or `MVN_DING_AGENT=aider`.
 - JetBrains Air documents no variable of its own. It runs other agents (Junie, Codex, Claude, Copilot, Pi, Gemini CLI, Antigravity), whose own markers apply where they are passed on. Otherwise name it with `MVN_DING_AGENT=jetbrains-air`.
 
 The agent is decided by the first of these that applies:
@@ -198,6 +197,26 @@ The agent is decided by the first of these that applies:
 3. The markers in the table. Markers of two different agents give `unknown`, because they do not say which agent launched the other. The exception is `kilo`, which takes precedence over `opencode`.
 4. `AGENT` naming a recognized agent.
 5. Any other non-blank `AI_AGENT` value gives `unknown`.
+6. A known agent program among the [parent processes](#agents-without-a-marker).
+
+#### Agents without a marker
+
+When nothing above applies, the ancestors of the Maven JVM are read once at session start, at most 12 of them, without starting any process. The nearest one that is an agent program wins. A terminal, an editor or an IDE is never matched. The agents covered this way, none of them verified in a live session, are:
+
+| Agent name | Program | Or an interpreter running |
+| --- | --- | --- |
+| `aider` | `aider` | Python with a path ending in `/aider`, `-m aider` or the installed `aider` package |
+| `cline` | `cline` | Node, Bun or Deno with a path ending in `/cline` or the installed `cline` package |
+| `continue` | | Node, Bun or Deno with the installed `@continuedev/cli` package |
+| `trae-agent` | `trae-cli` | Python with a path ending in `/trae-cli`, `-m trae_agent.cli` or the installed `trae_agent` package |
+
+Its limits:
+
+- Under the Maven Daemon the JVM descends from the daemon, not from the client, so nothing is found.
+- On Windows the arguments of a process usually cannot be read, so only program names match.
+- A build you type yourself in a shell opened from inside an agent, or through its command to run a shell line, counts as started by the agent.
+
+Set `MVN_DING_AGENT=none` to turn this off along with the rest of the detection.
 
 A wrapper script or harness can use the override to declare an agent that has no marker, or to settle which of two nested agents is running the build. A name outside the table is accepted if it has at most 64 letters, digits, hyphens, dots or underscores; it is lower-cased, so configure it as `ding.agents.<name>` in lower case. Other values are ignored. The value `none` treats the build as started by a person and turns agent detection off.
 For setups with Claude Code and Codex CLI, containers and SSH, see [the agent recipes](docs/agent-recipes.md).

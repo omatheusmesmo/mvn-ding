@@ -55,7 +55,9 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         long started = System.nanoTime();
         Map<String, String> environment = System.getenv();
         Optional<String> agent = AgentDetector.detect(
-                environment, request.getUserProperties().getProperty(AgentDetector.OVERRIDE_PROPERTY));
+                environment,
+                request.getUserProperties().getProperty(AgentDetector.OVERRIDE_PROPERTY),
+                ProcessAncestry::detect);
         DingConfig config = DingConfigLoader.load(
                 configurationFile(request),
                 userConfigurationFile(),
