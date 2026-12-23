@@ -129,10 +129,12 @@ The recognized agents and their markers are:
 | `mistral-vibe` | `VIBE_SESSION` |
 | `grok-build` | `GROK_AGENT=1` |
 | `windsurf` | `WINDSURF_CASCADE_TERMINAL` |
+| `warp` | `OZ_HARNESS=oz` |
 
 Some agents are covered from their documentation or source only, without a check in a live session of the agent:
 
 - `windsurf`: the variable is known from user reports, not from official documentation, and Cascade has since been replaced by Devin Local, which may not set it.
+- `warp`: the variable is set for runs started through the agent driver (`oz agent run` and cloud runs). No variable was found for commands the interactive Warp Agent runs, so those are not detected.
 
 The agent is decided by the first of these that applies:
 
