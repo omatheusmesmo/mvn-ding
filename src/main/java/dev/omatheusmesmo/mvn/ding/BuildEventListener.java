@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.mvn.ding;
 
+import java.util.Arrays;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -7,6 +9,7 @@ import java.util.function.Consumer;
 import org.apache.maven.execution.AbstractExecutionListener;
 import org.apache.maven.execution.ExecutionEvent;
 import org.apache.maven.execution.ExecutionListener;
+import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.project.MavenProject;
 import org.slf4j.Logger;
@@ -50,12 +53,16 @@ public final class BuildEventListener implements ExecutionListener {
     @Override
     public void sessionEnded(ExecutionEvent event) {
         delegate.sessionEnded(event);
-        safely(() -> complete(event.getSession().getResult().hasExceptions()));
+        safely(() -> {
+            MavenExecutionResult result = event.getSession().getResult();
+            complete(result.hasExceptions(), result.getExceptions().toArray(Throwable[]::new));
+        });
     }
 
     @Override
     public void projectSkipped(ExecutionEvent event) {
         delegate.projectSkipped(event);
+        safely(() -> aggregator.moduleSkipped(key(event.getProject())));
     }
 
     @Override
@@ -73,7 +80,10 @@ public final class BuildEventListener implements ExecutionListener {
     @Override
     public void projectFailed(ExecutionEvent event) {
         delegate.projectFailed(event);
-        safely(() -> aggregator.moduleFailed(key(event.getProject()), event.getProject().getArtifactId()));
+        safely(() -> aggregator.moduleFailed(
+                key(event.getProject()),
+                event.getProject().getArtifactId(),
+                FailureCause.of(event.getException())));
     }
 
     @Override
@@ -129,9 +139,10 @@ public final class BuildEventListener implements ExecutionListener {
     }
 
     /** Publishes the summary once, whichever of the session end signals arrives first. */
-    public void complete(boolean sessionFailed) {
+    public void complete(boolean sessionFailed, Throwable... causes) {
         if (ended.compareAndSet(false, true)) {
-            onSessionEnd.accept(aggregator.summarize(sessionFailed));
+            Optional<String> cause = Arrays.stream(causes).findFirst().flatMap(FailureCause::of);
+            onSessionEnd.accept(aggregator.summarize(sessionFailed, cause));
         }
     }
 
@@ -150,7 +161,8 @@ public final class BuildEventListener implements ExecutionListener {
                 project.getArtifactId(),
                 label(mojo),
                 TEST_PLUGINS.contains(mojo.getArtifactId()),
-                failed);
+                failed,
+                failed ? FailureCause.of(event.getException()) : Optional.empty());
     }
 
     private static String label(MojoExecution mojo) {

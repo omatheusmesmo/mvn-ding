@@ -39,11 +39,11 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
     }
 
     /** Publishes the summary of a build that has not reported its end yet. Safe to call more than once. */
-    void finish(boolean failed) {
+    void finish(boolean failed, Throwable... causes) {
         BuildEventListener current = listener;
         listener = null;
         if (current != null) {
-            safely(() -> current.complete(failed));
+            safely(() -> current.complete(failed, causes));
         }
     }
 

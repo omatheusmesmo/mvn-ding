@@ -25,7 +25,8 @@ public class DingEventSpy extends AbstractEventSpy {
     @Override
     public void onEvent(Object event) {
         if (event instanceof MavenExecutionResult result) {
-            participant.finish(result.hasExceptions());
+            Throwable[] causes = result.getExceptions().toArray(Throwable[]::new);
+            participant.finish(result.hasExceptions(), causes);
         }
     }
 }
