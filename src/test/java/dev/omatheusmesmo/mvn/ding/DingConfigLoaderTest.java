@@ -148,7 +148,7 @@ class DingConfigLoaderTest {
                         "opencode", AgentPolicy.ON,
                         "codex", AgentPolicy.OFF),
                 config.agentPolicies());
-        assertEquals(AgentPolicy.DESKTOP_OFF, config.policyFor("cursor"));
+        assertEquals(AgentPolicy.LONG_BUILDS, config.policyFor("cursor"));
     }
 
     @Test
@@ -192,7 +192,7 @@ class DingConfigLoaderTest {
                 Map.of("MVN_DING_AGENT", "off"),
                 properties("ding.agent", "on"));
 
-        assertEquals(AgentPolicy.DESKTOP_OFF, config.defaultAgentPolicy());
+        assertEquals(AgentPolicy.LONG_BUILDS, config.defaultAgentPolicy());
         assertEquals(Map.of(), config.agentPolicies());
     }
 
@@ -202,7 +202,41 @@ class DingConfigLoaderTest {
         DingConfig nothingValid = load("ding.agents=loud", Map.of(), new Properties());
 
         assertEquals(AgentPolicy.ON, fallsThrough.policyFor("codex"));
-        assertEquals(AgentPolicy.DESKTOP_OFF, nothingValid.policyFor("codex"));
+        assertEquals(AgentPolicy.LONG_BUILDS, nothingValid.policyFor("codex"));
+    }
+
+    @Test
+    void longBuildThresholdIsReadFromEverySource() throws IOException {
+        DingConfig file = load("ding.long-build-threshold=PT2M", Map.of(), new Properties());
+        DingConfig environment = load(
+                "ding.long-build-threshold=PT2M",
+                Map.of("MVN_DING_LONG_BUILD_THRESHOLD", "PT3M"),
+                new Properties());
+        DingConfig commandLine = load(
+                "ding.long-build-threshold=PT2M",
+                Map.of("MVN_DING_LONG_BUILD_THRESHOLD", "PT3M"),
+                properties("ding.long-build-threshold", "PT4M"));
+
+        assertEquals(Duration.ofMinutes(2), file.longBuildThreshold());
+        assertEquals(Duration.ofMinutes(3), environment.longBuildThreshold());
+        assertEquals(Duration.ofMinutes(4), commandLine.longBuildThreshold());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1m", "PT0S", "PT-3S"})
+    void unusableLongBuildThresholdKeepsOneMinute(String value) throws IOException {
+        DingConfig config = load("ding.long-build-threshold=" + value, Map.of(), new Properties());
+
+        assertEquals(Duration.ofMinutes(1), config.longBuildThreshold());
+    }
+
+    @Test
+    void theNewPolicyAndTheOldOneCanBeConfigured() throws IOException {
+        DingConfig config = load(
+                "ding.agents=desktop-off\nding.agents.codex=long-builds", Map.of(), new Properties());
+
+        assertEquals(AgentPolicy.LONG_BUILDS, config.policyFor("codex"));
+        assertEquals(AgentPolicy.DESKTOP_OFF, config.policyFor("claude-code"));
     }
 
     @Test

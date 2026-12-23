@@ -31,6 +31,8 @@ public final class DingConfigLoader {
     private static final Setting HISTORY = new Setting("ding.history", "MVN_DING_HISTORY");
     private static final Setting AGENTS = new Setting("ding.agents", "MVN_DING_AGENTS");
     private static final Setting PERSONALITY = new Setting("ding.personality", "MVN_DING_PERSONALITY");
+    private static final Setting LONG_BUILD =
+            new Setting("ding.long-build-threshold", "MVN_DING_LONG_BUILD_THRESHOLD");
 
     private final Properties file;
     private final Map<String, String> environment;
@@ -56,7 +58,8 @@ public final class DingConfigLoader {
                 setting(DETAIL, value -> parseEnum(DingDetail.class, value)).orElse(defaults.detail()),
                 setting(HISTORY, DingConfigLoader::parseSwitch).orElse(defaults.history()),
                 setting(AGENTS, value -> parseEnum(AgentPolicy.class, value)).orElse(defaults.defaultAgentPolicy()),
-                setting(PERSONALITY, Optional::of).orElse(defaults.personality()));
+                setting(PERSONALITY, Optional::of).orElse(defaults.personality()),
+                setting(LONG_BUILD, DingConfigLoader::parseThreshold).orElse(defaults.longBuildThreshold()));
     }
 
     private <T> Optional<T> setting(Setting setting, Function<String, Optional<T>> parser) {
