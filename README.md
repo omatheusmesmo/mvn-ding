@@ -151,6 +151,7 @@ The agent is decided by the first of these that applies:
 5. Any other non-blank `AI_AGENT` value gives `unknown`.
 
 A wrapper script or harness can use the override to declare an agent that has no marker, or to settle which of two nested agents is running the build. A name outside the table is accepted if it has at most 64 letters, digits, hyphens, dots or underscores; it is lower-cased, so configure it as `ding.agents.<name>` in lower case. Other values are ignored. The value `none` treats the build as started by a person and turns agent detection off.
+For setups with Claude Code and Codex CLI, containers and SSH, see [the agent recipes](docs/agent-recipes.md).
 
 ## What notifications look like
 
