@@ -1,0 +1,84 @@
+package dev.omatheusmesmo.mvn.ding;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class RunReportTest {
+
+    private final MessageFormatter formatter = new MessageFormatter(StandardCharsets.UTF_8);
+
+    @TempDir
+    Path directory;
+
+    @Test
+    void theFullBodySaysWhatRanAndWhoStartedIt() {
+        RunReport report = report(DingDetail.FULL, true, List.of("clean", "verify"), List.of("integration"),
+                Optional.of("claude-code"));
+
+        assertEquals("12.5s\nclean verify -Pintegration \u00B7 started by claude-code", body(report));
+    }
+
+    @Test
+    void theShortBodyKeepsOnlyTheBuildItself() {
+        RunReport report = report(DingDetail.SHORT, true, List.of("verify"), List.of("ci"), Optional.of("codex"));
+
+        assertEquals("12.5s", body(report));
+    }
+
+    @Test
+    void anUnidentifiedAgentIsNotNamed() {
+        RunReport report = report(DingDetail.FULL, false, List.of("verify"), List.of(), Optional.of("unknown"));
+
+        assertEquals("12.5s\nverify", body(report));
+    }
+
+    @Test
+    void goalsAreShortenedCleanedAndCapped() {
+        RunReport coordinates = report(DingDetail.FULL, false,
+                List.of("org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree"), List.of(), Optional.empty());
+        RunReport hostile = report(DingDetail.FULL, false,
+                List.of("\u001B[31mverify\u0007 \"now\"\nsecond line"), List.of(), Optional.empty());
+        RunReport endless = report(DingDetail.FULL, false, List.of("a".repeat(200)), List.of(), Optional.empty());
+
+        assertEquals("12.5s\ndependency:tree", body(coordinates));
+        assertEquals("12.5s\nverify 'now'", body(hostile));
+        assertEquals("12.5s\n" + "a".repeat(RunReport.MAX_COMMAND_LENGTH - 3) + "...", body(endless));
+    }
+
+    @Test
+    void historyIsKeptUnderTheCacheDirectoryOnlyWhenEnabled() {
+        body(report(DingDetail.FULL, false, List.of("verify"), List.of(), Optional.empty()));
+        boolean afterDisabled = Files.exists(directory.resolve("cache"));
+
+        body(report(DingDetail.SHORT, true, List.of("verify"), List.of(), Optional.empty()));
+
+        assertFalse(afterDisabled);
+        assertTrue(Files.isDirectory(directory.resolve("cache/mvn-ding/history")));
+    }
+
+    private RunReport report(
+            DingDetail detail, boolean history, List<String> goals, List<String> profiles, Optional<String> agent) {
+        DingConfig config =
+                new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history);
+        return new RunReport(config, directory.resolve("project"), goals, profiles, agent);
+    }
+
+    private String body(RunReport report) {
+        BuildSummary summary = new BuildSummary("shop", Outcome.SUCCESS, Duration.ofMillis(12500), Optional.empty(),
+                1, 1, 0, 0, List.of(), Optional.empty(), List.of(), List.of());
+        Map<String, String> environment = Map.of("XDG_CACHE_HOME", directory.resolve("cache").toString());
+        return report.notification(formatter, summary, environment, directory.toString()).body();
+    }
+}

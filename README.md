@@ -66,6 +66,7 @@ Create `.mvn/ding.properties` in the project root.
 ding.mode=auto
 ding.sound=on
 ding.slow-build-threshold=PT2M
+ding.detail=full
 ding.agents.codex=desktop-off
 ```
 
@@ -74,6 +75,8 @@ ding.agents.codex=desktop-off
 | `ding.mode` | `auto`, `on`, `off` | `auto` | `MVN_DING_MODE` |
 | `ding.sound` | `on`, `off` | `on` | `MVN_DING_SOUND` |
 | `ding.slow-build-threshold` | Positive ISO-8601 duration, such as `PT2M` | Disabled | `MVN_DING_SLOW_BUILD_THRESHOLD` |
+| `ding.detail` | `short`, `full` | `full` | `MVN_DING_DETAIL` |
+| `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
 | `ding.agents.<name>` | `on`, `off`, `desktop-off` | `desktop-off` for a detected agent | None; configure in `.mvn/ding.properties` |
 
 Settings take precedence in this order: Maven user properties (`-Dding.*`), environment variables, then `.mvn/ding.properties`. Agent policy keys are read from `.mvn/ding.properties` only. Invalid values are ignored.
@@ -112,9 +115,15 @@ The title and body are the same across platforms. The desktop decides the popup'
 
 | Result | Linux (notify-send) | macOS (Notification Center) | Windows (toast) |
 | --- | --- | --- | --- |
-| Success | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` |
-| Failure | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` |
-| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` |
+| Success | `✅ shop · Build succeeded`<br>`12.5s`<br>`18% faster than usual · clean verify`<br>`started by claude-code` | `✅ shop · Build succeeded`<br>`12.5s`<br>`18% faster than usual · clean verify`<br>`started by claude-code` | `✅ shop · Build succeeded`<br>`12.5s`<br>`18% faster than usual · clean verify`<br>`started by claude-code` |
+| Failure | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 1 built, 1 failed, 1 skipped`<br>`clean verify · started by claude-code` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 1 built, 1 failed, 1 skipped`<br>`clean verify · started by claude-code` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 1 built, 1 failed, 1 skipped`<br>`clean verify · started by claude-code` |
+| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 built · slowest: api (9.0s), surefire:test (8.2s)`<br>`clean verify -Pintegration` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 built · slowest: api (9.0s), surefire:test (8.2s)`<br>`clean verify -Pintegration` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 built · slowest: api (9.0s), surefire:test (8.2s)`<br>`clean verify -Pintegration` |
+
+`ding.detail=full`, the default, adds what ran to the concise body: requested goals and profiles, modules built, failed and skipped, the agent that started the build when one was recognized, and a comparison with recent runs. The body stays within about three lines of 60 characters. Facts are added in this order, and the first one that does not fit is dropped together with the ones after it: trend, goals and profiles, agent. Failed modules are never dropped to make room. `ding.detail=short` shows only the outcome, the duration, the module count and the slowest entries. The terminal line is the same in both.
+
+The trend compares runs of the same goals and profiles and needs at least five earlier ones. It is shown for successful builds only: `first green build after N failures` when two or more failures just ended, otherwise `N% faster than usual` or `N% slower than usual` when the duration differs from the median of earlier successful runs with the same module count by at least 15% and one second.
+
+For this, the last 20 runs of each project are kept in `~/.cache/mvn-ding/history` (or under `$XDG_CACHE_HOME`), in a file named after a hash of the project root. It holds outcomes, durations, module counts and a hash of the goals and profiles, and nothing leaves the machine. It is written only when a desktop notification is being delivered. `ding.history=off` turns it off; deleting the directory resets it.
 
 On Linux, the icon is selected from the desktop theme when available, with a bundled icon fallback. macOS does not allow the extension to set a notification icon. Windows uses the application's toast presentation. Native rendering varies with the desktop theme and notification settings.
 

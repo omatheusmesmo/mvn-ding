@@ -167,8 +167,11 @@ public final class BuildEventListener implements ExecutionListener {
     }
 
     private static String label(MojoExecution mojo) {
-        String plugin = mojo.getArtifactId().replaceAll("^maven-|-maven-plugin$|-plugin$", "");
-        return plugin + ":" + mojo.getGoal();
+        return shortName(mojo.getArtifactId()) + ":" + mojo.getGoal();
+    }
+
+    static String shortName(String pluginArtifactId) {
+        return pluginArtifactId.replaceAll("^maven-|-maven-plugin$|-plugin$", "");
     }
 
     private static String execution(MavenProject project, MojoExecution mojo) {

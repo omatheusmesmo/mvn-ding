@@ -156,6 +156,63 @@ class MessageFormatterTest {
                 formatter.terminalLine(summary).orElseThrow());
     }
 
+    @Test
+    void theFullBodyCountsModulesByOutcomeAndAddsTheFactsThatFit() {
+        BuildSummary summary = failed(4, 2,
+                List.of(new ModuleFailure("core", Optional.of("surefire:test"), true)), Optional.empty());
+
+        Notification notification = formatter.notification(summary, facts("verify", "claude-code", null));
+
+        assertEquals(
+                "core: tests failed (surefire:test)\nafter 12.5s \u00B7 1 built, 1 failed, 2 skipped\n"
+                        + "verify \u00B7 started by claude-code",
+                notification.body());
+    }
+
+    @Test
+    void theLeastImportantFactsAreDroppedFirst() {
+        BuildSummary summary = failed(3, 0,
+                List.of(new ModuleFailure("core", Optional.empty(), false)), Optional.empty());
+
+        String body = formatter.notification(
+                        summary, facts("clean verify -Pintegration", "claude-code", "18% faster than usual"))
+                .body();
+
+        assertEquals(
+                "core: failed\nafter 12.5s \u00B7 2 built, 1 failed\n"
+                        + "18% faster than usual \u00B7 clean verify -Pintegration",
+                body);
+    }
+
+    @Test
+    void aLongConciseLineLeavesRoomForOneLineOfFacts() {
+        BuildSummary summary = timed(2,
+                List.of(timing("api", 9000)), List.of(goal("surefire:test", 8200)));
+
+        String body = formatter.notification(
+                        summary, facts("clean verify -Pintegration", "claude-code", "18% slower than usual"))
+                .body();
+
+        assertEquals(
+                "12.5s (limit 10.0s) \u00B7 2 built \u00B7 slowest: api (9.0s), surefire:test (8.2s)\n"
+                        + "18% slower than usual \u00B7 clean verify -Pintegration",
+                body);
+    }
+
+    @Test
+    void factsNeverPushOutFailedModules() {
+        BuildSummary summary = failed(3, 0,
+                List.of(
+                        new ModuleFailure("core", Optional.empty(), false),
+                        new ModuleFailure("api", Optional.empty(), false),
+                        new ModuleFailure("web", Optional.empty(), false)),
+                Optional.empty());
+
+        assertEquals(
+                "core: failed\napi: failed\nweb: failed\nafter 12.5s \u00B7 0 built, 3 failed",
+                formatter.notification(summary, facts("verify", null, null)).body());
+    }
+
     @ParameterizedTest
     @CsvSource({"Linux, ANSI_X3.4-1968, false", "Linux, UTF-8, true", "Windows 11, Cp1252, true"})
     void usesSymbolsOnlyWhereTheyArriveIntact(String system, String encoding, boolean decorated) {
@@ -169,6 +226,10 @@ class MessageFormatterTest {
     @CsvSource({"PT0.04S, 0.0s", "PT59.94S, 59.9s", "PT1M, 1m 0s", "PT12M5S, 12m 5s", "PT26H3M4S, 26h 3m 4s"})
     void formatsDurations(Duration duration, String expected) {
         assertEquals(expected, MessageFormatter.duration(duration));
+    }
+
+    private static RunFacts facts(String command, String agent, String trend) {
+        return new RunFacts(Optional.ofNullable(command), Optional.ofNullable(agent), Optional.ofNullable(trend));
     }
 
     private static List<ModuleTiming> slowest(String module, long millis) {

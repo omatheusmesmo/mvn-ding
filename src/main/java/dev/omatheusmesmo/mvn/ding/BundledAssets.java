@@ -25,9 +25,13 @@ public final class BundledAssets {
     }
 
     public static BundledAssets in(Map<String, String> environment, String userHome) {
+        return new BundledAssets(cacheDirectory(environment, userHome));
+    }
+
+    static Path cacheDirectory(Map<String, String> environment, String userHome) {
         String cache = environment.get("XDG_CACHE_HOME");
         Path base = cache == null || cache.isBlank() ? Path.of(userHome, ".cache") : Path.of(cache);
-        return new BundledAssets(base.resolve(APPLICATION));
+        return base.resolve(APPLICATION);
     }
 
     public Optional<Path> sound(NotificationKind kind) {
