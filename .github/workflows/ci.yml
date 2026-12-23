@@ -17,6 +17,8 @@ concurrency:
 env:
   BUILD_MAVEN_VERSION: "3.10.0"
   BUILD_MAVEN_SHA512: "908b1501bfb420bf7c8affb855534a9c407fd6099367bfb9f2f2dcb8e9799102bffb84518cde74c679bd76870247c6528683abdd620581bffa90f95d92d175aa"
+  MVND_VERSION: "1.0.3"
+  MVND_SHA512: "9c9933db7552869c1c4d45d9eaff34291599273929c010086e07dc78b090d7b393467a94fd1d9cc96201856b71723f2501a6ac94907248021f83eb277651cf26"
 
 jobs:
   build:
@@ -116,4 +118,117 @@ jobs:
             cat "$log"
             echo "::error::mvn-ding did not load in the fixture project"
             exit 1
+          fi
+
+  mvnd:
+    name: mvnd, Java 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Install the Maven and mvnd distributions
+        run: |
+          cd "$RUNNER_TEMP"
+          install_distribution() {
+            local url="$1" sha512="$2" archive="${1##*/}"
+            curl -sSfL --retry 3 -o "$archive" "$url"
+            echo "$sha512  $archive" | sha512sum -c -
+            tar -xzf "$archive"
+          }
+          install_distribution \
+            "https://archive.apache.org/dist/maven/maven-3/$BUILD_MAVEN_VERSION/binaries/apache-maven-$BUILD_MAVEN_VERSION-bin.tar.gz" \
+            "$BUILD_MAVEN_SHA512"
+          install_distribution \
+            "https://archive.apache.org/dist/maven/mvnd/$MVND_VERSION/maven-mvnd-$MVND_VERSION-linux-amd64.tar.gz" \
+            "$MVND_SHA512"
+          echo "BUILD_MVN=$RUNNER_TEMP/apache-maven-$BUILD_MAVEN_VERSION/bin/mvn" >> "$GITHUB_ENV"
+          echo "MVND=$RUNNER_TEMP/maven-mvnd-$MVND_VERSION-linux-amd64/bin/mvnd" >> "$GITHUB_ENV"
+
+      - name: Install the extension
+        run: '"$BUILD_MVN" -B -ntp install -Dmaven.test.skip=true'
+
+      - name: Create the mvnd fixtures
+        run: |
+          create_fixture() {
+            local directory="$RUNNER_TEMP/mvnd-fixtures/$1" source="$2"
+            mkdir -p "$directory/.mvn" "$directory/src/main/java"
+            cp docs/fixture/.mvn/extensions.xml "$directory/.mvn/"
+            echo "$source" > "$directory/src/main/java/Sample.java"
+            cat > "$directory/pom.xml" <<POM
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>dev.omatheusmesmo.fixture</groupId>
+            <artifactId>$1</artifactId>
+            <version>1.0.0</version>
+            <properties>
+              <maven.compiler.release>17</maven.compiler.release>
+              <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+            </properties>
+          </project>
+          POM
+          }
+          create_fixture broken "class Sample {"
+          create_fixture healthy "class Sample {}"
+
+      - name: Run two builds through one mvnd daemon
+        env:
+          CLAUDECODE: "1"
+        run: |
+          build() {
+            log="$RUNNER_TEMP/mvnd-$1.log"
+            status=0
+            (
+              cd "$RUNNER_TEMP/mvnd-fixtures/$1"
+              "$MVND" -Dmvnd.daemonStorage="$RUNNER_TEMP/mvnd-daemons" -B -ntp -X compile "${@:2}"
+            ) > "$log" 2>&1 || status=$?
+          }
+          daemons() {
+            "$MVND" -Dmvnd.daemonStorage="$RUNNER_TEMP/mvnd-daemons" -B --status |
+              awk '$2 ~ /^[0-9]+$/ { print $1, $2 }'
+          }
+          fail() {
+            cat "$log"
+            echo "::error::$1"
+            exit 1
+          }
+          expect_one_line() {
+            local lines
+            lines="$(grep -F '[mvn-ding] ' "$log" || true)"
+            echo "$lines"
+            [[ "$lines" =~ ^$1$ ]] || fail "expected exactly one [mvn-ding] line matching: $1"
+            if grep -F 'mvn-ding disabled after an internal problem' "$log"; then
+              fail "mvn-ding reported an internal problem"
+            fi
+          }
+
+          build broken
+          [ "$status" -ne 0 ] || fail "the broken fixture built successfully"
+          expect_one_line '\[WARNING\] \[mvn-ding\] broken: build failed after [0-9.]+s: broken \(compiler:compile\); cause: "Compilation failure"'
+          first="$(daemons)"
+
+          build healthy -Dding.slow-build-threshold=PT0.001S
+          [ "$status" -eq 0 ] || fail "the healthy fixture failed to build"
+          expect_one_line '\[WARNING\] \[mvn-ding\] healthy: build succeeded but was slow after [0-9.]+s \(limit 0\.0s\)(; slowest goals: [A-Za-z0-9:., -]+)?'
+          second="$(daemons)"
+
+          echo "daemon after the first build: $first"
+          echo "daemon after the second build: $second"
+          [ -n "$first" ] && [ "$first" = "$second" ] && [ "$(wc -l <<< "$first")" -eq 1 ] ||
+            fail "the two builds did not share one daemon"
+
+      - name: Stop the mvnd daemon
+        if: always()
+        run: |
+          if [ -n "${MVND:-}" ]; then
+            "$MVND" -Dmvnd.daemonStorage="$RUNNER_TEMP/mvnd-daemons" --stop
           fi
