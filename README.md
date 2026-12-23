@@ -80,7 +80,27 @@ Settings take precedence in this order: Maven user properties (`-Dding.*`), envi
 
 In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents default to `desktop-off`: desktop delivery is disabled, while failure and slow-build terminal lines remain enabled. Set `ding.agents.<name>=on` to enable desktop notifications for that agent, or `off` to silence all output. `ding.mode=on` and `ding.mode=off` override agent policy.
 
-Recognized agent names and markers include: `kilo` (`KILO`, `KILOCODE_VERSION`), `claude-code` (`CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`), `opencode` (`OPENCODE`, `OPENCODE_SESSION_ID`), `codex` (`CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_CI`), `cursor` (`CURSOR_AGENT`, `CURSOR_CONVERSATION_ID`), `gemini-cli` (`GEMINI_CLI`), and `copilot-cli` (`COPILOT_CLI`). When none of those markers is set, the generic ones apply: any non-blank `AI_AGENT` value means an agent, named after its value if that is a supported agent and `unknown` otherwise, while `AGENT` counts only when its value names a supported agent. If both name different supported agents, the result is `unknown`; if only one of them names a supported agent, that name is used.
+The recognized agents and their markers are:
+
+| Agent name | Markers (any one, with a non-blank value) |
+| --- | --- |
+| `kilo` | `KILO`, `KILOCODE_VERSION` |
+| `claude-code` | `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` |
+| `opencode` | `OPENCODE`, `OPENCODE_SESSION_ID` |
+| `codex` | `CODEX_THREAD_ID`, `CODEX_SESSION_ID`, `CODEX_CI` |
+| `cursor` | `CURSOR_AGENT`, `CURSOR_CONVERSATION_ID` |
+| `gemini-cli` | `GEMINI_CLI` |
+| `copilot-cli` | `COPILOT_CLI` |
+
+The agent is decided by the first of these that applies:
+
+1. The override: `-Dding.agent=<name>`, then `MVN_DING_AGENT=<name>`.
+2. `AI_AGENT` naming a recognized agent.
+3. The markers in the table. Markers of two different agents give `unknown`, because they do not say which agent launched the other. The exception is `kilo`, which takes precedence over `opencode`.
+4. `AGENT` naming a recognized agent.
+5. Any other non-blank `AI_AGENT` value gives `unknown`.
+
+A wrapper script or harness can use the override to declare an agent that has no marker, or to settle which of two nested agents is running the build. A name outside the table is accepted if it has at most 64 letters, digits, hyphens, dots or underscores; it is lower-cased, so configure it as `ding.agents.<name>` in lower case. Other values are ignored. The value `none` treats the build as started by a person and turns agent detection off.
 
 ## What notifications look like
 

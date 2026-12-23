@@ -11,6 +11,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -148,10 +149,89 @@ class AgentDetectorTest {
     }
 
     @Test
-    void conflictingGenericMarkersResolveToUnknown() {
+    void namedAiAgentWinsOverAnotherBareAgentName() {
         Map<String, String> environment = Map.of("AI_AGENT", KILO, "AGENT", OPENCODE);
 
+        assertEquals(KILO, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void namedAiAgentWinsOverTheMarkersOfTheAgentThatLaunchedIt() {
+        Map<String, String> environment = Map.of("AI_AGENT", CODEX, "CLAUDECODE", "1", "CURSOR_AGENT", "1");
+
+        assertEquals(CODEX, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void unnamedAiAgentLosesToAVendorMarker() {
+        Map<String, String> environment = Map.of("AI_AGENT", "something-else", "CLAUDECODE", "1");
+
+        assertEquals(CLAUDE_CODE, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void nestedVendorMarkersStayUnknownWhateverAiAgentAndAgentSayWithoutNamingAnAgent() {
+        Map<String, String> environment =
+                Map.of("CLAUDECODE", "1", "CODEX_CI", "1", "AI_AGENT", "1", "AGENT", CODEX);
+
         assertEquals(UNKNOWN, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "codex, codex",
+            "' Claude-Code ', claude-code",
+            "My_Wrapper.v2, my_wrapper.v2",
+            "claude-code_2, claude-code_2"
+    })
+    void overrideBeatsEveryMarker(String override, String expected) {
+        Map<String, String> environment = Map.of("AI_AGENT", KILO, "GEMINI_CLI", "1", "AGENT", OPENCODE);
+        Map<String, String> withVariable = new HashMap<>(environment);
+        withVariable.put("MVN_DING_AGENT", override);
+
+        assertEquals(expected, AgentDetector.detect(environment, override).orElseThrow());
+        assertEquals(expected, AgentDetector.detect(withVariable).orElseThrow());
+    }
+
+    @Test
+    void overrideDeclaresAnAgentWithoutAnyEnvironment() {
+        assertEquals("aider", AgentDetector.detect(Map.of(), "aider").orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "two words", "a=b", "agent/1", "agént",
+            "a2345678901234567890123456789012345678901234567890123456789012345"})
+    void invalidOverrideIsIgnored(String override) {
+        Map<String, String> environment = Map.of("CLAUDECODE", "1", "MVN_DING_AGENT", override);
+
+        assertEquals(CLAUDE_CODE, AgentDetector.detect(environment, override).orElseThrow());
+    }
+
+    @Test
+    void noneMeansAPersonStartedTheBuild() {
+        Map<String, String> environment = Map.of("AI_AGENT", CODEX, "CLAUDECODE", "1", "AGENT", KILO);
+        Map<String, String> withVariable = Map.of("CLAUDECODE", "1", "MVN_DING_AGENT", "NONE");
+
+        assertTrue(AgentDetector.detect(environment, "none").isEmpty());
+        assertTrue(AgentDetector.detect(withVariable).isEmpty());
+    }
+
+    @Test
+    void overridePropertyBeatsTheVariable() {
+        Map<String, String> environment = Map.of("MVN_DING_AGENT", CODEX);
+
+        assertEquals(CURSOR, AgentDetector.detect(environment, CURSOR).orElseThrow());
+        assertTrue(AgentDetector.detect(environment, "none").isEmpty());
+        assertEquals(CODEX, AgentDetector.detect(environment, "not valid").orElseThrow());
+    }
+
+    @Test
+    void everyRegisteredNameResolvesThroughTheGenericMarkers() {
+        for (AgentRegistry.Agent agent : AgentRegistry.AGENTS) {
+            assertEquals(agent.name(), AgentDetector.detect(Map.of("AI_AGENT", agent.name())).orElseThrow());
+            assertEquals(agent.name(), AgentDetector.detect(Map.of("AGENT", agent.name())).orElseThrow());
+            assertTrue(agent.supersedes().stream().allMatch(AgentRegistry::isRegistered), agent.name());
+        }
     }
 
     @Test
