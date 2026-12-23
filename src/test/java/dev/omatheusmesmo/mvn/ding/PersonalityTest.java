@@ -75,7 +75,7 @@ class PersonalityTest {
         Personality pack = Personality.load(name, directory);
         for (String outcome : OUTCOME_WORDS.keySet()) {
             List<Personality.Line> variants = pack.lines().getOrDefault(outcome, List.of());
-            int required = name.equals(Personality.CLASSIC) ? 1 : 4;
+            int required = name.equals(Personality.CLASSIC) ? 1 : name.equals("minimal") ? 6 : 10;
             assertTrue(variants.size() >= required, name + " " + outcome);
         }
         pack.lines().forEach((situation, variants) -> variants.forEach(line -> {
