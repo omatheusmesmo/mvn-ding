@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.mvn.ding;
 
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
@@ -27,7 +28,8 @@ final class AgentRegistry {
             agent(GEMINI_CLI, "GEMINI_CLI"),
             agent(COPILOT_CLI, "COPILOT_CLI"),
             agent(GOOSE, "GOOSE_TERMINAL"),
-            agent(JUNIE, "JUNIE_SHIM_PATH"));
+            agent(JUNIE, "JUNIE_SHIM_PATH"),
+            agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"));
 
     private AgentRegistry() {
     }
