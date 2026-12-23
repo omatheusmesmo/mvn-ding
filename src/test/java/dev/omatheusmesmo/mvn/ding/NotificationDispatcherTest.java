@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,10 +23,10 @@ class NotificationDispatcherTest {
         AtomicReference<Notification> delivered = new AtomicReference<>();
 
         new NotificationDispatcher(Duration.ofSeconds(5)).dispatch(
-                notification -> {
+                List.of(notification -> {
                     daemon.set(Thread.currentThread().isDaemon());
                     delivered.set(notification);
-                },
+                }),
                 NOTIFICATION);
 
         assertTrue(daemon.get());
@@ -37,10 +38,25 @@ class NotificationDispatcherTest {
         NotificationDispatcher dispatcher = new NotificationDispatcher(Duration.ofSeconds(5));
 
         assertDoesNotThrow(() -> dispatcher.dispatch(
-                notification -> {
+                List.of(notification -> {
                     throw new IllegalStateException("broken");
-                },
+                }),
                 NOTIFICATION));
+    }
+
+    @Test
+    void everyChannelReceivesTheNotificationEvenAfterAFailingOne() {
+        AtomicReference<Notification> delivered = new AtomicReference<>();
+
+        new NotificationDispatcher(Duration.ofSeconds(5)).dispatch(
+                List.of(
+                        notification -> {
+                            throw new IllegalStateException("broken");
+                        },
+                        delivered::set),
+                NOTIFICATION);
+
+        assertEquals(NOTIFICATION, delivered.get());
     }
 
     @Test
@@ -50,13 +66,13 @@ class NotificationDispatcherTest {
             assertTimeoutPreemptively(
                     Duration.ofSeconds(5),
                     () -> new NotificationDispatcher(Duration.ofMillis(50)).dispatch(
-                            notification -> {
+                            List.of(notification -> {
                                 try {
                                     release.await();
                                 } catch (InterruptedException e) {
                                     Thread.currentThread().interrupt();
                                 }
-                            },
+                            }),
                             NOTIFICATION));
         } finally {
             release.countDown();

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.mvn.ding;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -75,15 +76,13 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
             formatter.terminalLine(summary).ifPresent(line -> LOGGER.warn("{}", line));
         }
         if (plan.desktop()) {
-            DesktopNotifiers
-                    .forOperatingSystem(
-                            operatingSystem,
-                            new ProcessCommandRunner(COMMAND_BUDGET),
-                            plan.sound(),
-                            System.getenv(),
-                            System.getProperty("user.home"))
-                    .ifPresent(notifier -> new NotificationDispatcher(DELIVERY_DEADLINE)
-                            .dispatch(notifier, formatter.notification(summary)));
+            List<Notifier> channels = DesktopNotifiers.forOperatingSystem(
+                    operatingSystem,
+                    new ProcessCommandRunner(COMMAND_BUDGET),
+                    plan.sound(),
+                    System.getenv(),
+                    System.getProperty("user.home"));
+            new NotificationDispatcher(DELIVERY_DEADLINE).dispatch(channels, formatter.notification(summary));
         }
     }
 

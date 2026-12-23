@@ -32,11 +32,12 @@ class DesktopNotifiersTest {
     @ParameterizedTest
     @CsvSource({"Linux, LinuxNotifier", "Mac OS X, MacNotifier", "Windows 11, WindowsNotifier"})
     void selectsTheNotifierForTheOperatingSystem(String system, String expected) {
-        Notifier notifier = DesktopNotifiers
-                .forOperatingSystem(system, new RecordingRunner(CommandResult.SUCCEEDED), true, Map.of(), "/home/user")
-                .orElseThrow();
+        List<Notifier> channels = DesktopNotifiers
+                .forOperatingSystem(system, new RecordingRunner(CommandResult.SUCCEEDED), true, Map.of(), "/home/user");
 
-        assertEquals(expected, notifier.getClass().getSimpleName());
+        assertEquals(
+                List.of(expected),
+                channels.stream().map(channel -> channel.getClass().getSimpleName()).toList());
     }
 
     @Test
