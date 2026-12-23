@@ -8,6 +8,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.GROK_BUILD;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
@@ -108,6 +109,17 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsGrokBuild() {
+        assertEquals(GROK_BUILD, AgentDetector.detect(Map.of("GROK_AGENT", "1")).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"my-custom-agent", "/home/dev/.grok/agents/reviewer.md", "0"})
+    void grokAgentProfileSelectionIsNotAMarker(String value) {
+        assertTrue(AgentDetector.detect(Map.of("GROK_AGENT", value)).isEmpty());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -143,7 +155,8 @@ class AgentDetectorTest {
             "antigravity, antigravity",
             "pi, pi",
             "amazon-q, amazon-q",
-            "mistral-vibe, mistral-vibe"
+            "mistral-vibe, mistral-vibe",
+            "grok-build, grok-build"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
