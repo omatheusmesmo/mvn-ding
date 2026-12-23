@@ -19,7 +19,7 @@ Maven 3.10 and later loads core extensions from `~/.m2/extensions.xml` for every
   <extension>
     <groupId>dev.omatheusmesmo</groupId>
     <artifactId>mvn-ding</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
   </extension>
 </extensions>
 ```
@@ -35,7 +35,7 @@ Add this to the project (or multi-module root):
   <extension>
     <groupId>dev.omatheusmesmo</groupId>
     <artifactId>mvn-ding</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
   </extension>
 </extensions>
 ```
@@ -53,7 +53,7 @@ For older Maven versions or to minimize startup overhead, copy the release jar i
 For one-off command-line use, Maven supports `maven.ext.class.path`:
 
 ```sh
-mvn -Dmaven.ext.class.path=/path/to/mvn-ding-0.1.0.jar validate
+mvn -Dmaven.ext.class.path=/path/to/mvn-ding-0.2.0.jar validate
 ```
 
 This option does not download anything from Maven Central, so point it at a local copy of the jar. No other jars are needed.
