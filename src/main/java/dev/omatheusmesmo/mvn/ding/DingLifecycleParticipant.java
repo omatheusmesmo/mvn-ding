@@ -25,6 +25,7 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DingLifecycleParticipant.class);
     private static final String CONFIGURATION_FILE = ".mvn/ding.properties";
+    private static final String USER_CONFIGURATION_FILE = ".m2/ding.properties";
     private static final Duration COMMAND_BUDGET = Duration.ofSeconds(1);
     private static final Duration DELIVERY_DEADLINE = COMMAND_BUDGET.plusMillis(200);
 
@@ -53,10 +54,14 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
     private void attach(MavenExecutionRequest request) {
         long started = System.nanoTime();
         Map<String, String> environment = System.getenv();
-        DingConfig config =
-                DingConfigLoader.load(configurationFile(request), environment, request.getUserProperties());
         Optional<String> agent = AgentDetector.detect(
                 environment, request.getUserProperties().getProperty(AgentDetector.OVERRIDE_PROPERTY));
+        DingConfig config = DingConfigLoader.load(
+                configurationFile(request),
+                userConfigurationFile(),
+                environment,
+                request.getUserProperties(),
+                agent);
         DeliveryPlan plan = DeliveryPlan.of(config, agent);
         LOGGER.debug("mvn-ding: agent {}, {}", agent.orElse("none"), plan);
         if (plan.silent()) {
@@ -118,6 +123,10 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
 
     private static Path configurationFile(MavenExecutionRequest request) {
         return rootDirectory(request).resolve(CONFIGURATION_FILE);
+    }
+
+    private static Path userConfigurationFile() {
+        return Path.of(System.getProperty("user.home"), USER_CONFIGURATION_FILE);
     }
 
     private static Path rootDirectory(MavenExecutionRequest request) {

@@ -60,7 +60,28 @@ This option does not download anything from Maven Central, so point it at a loca
 
 ## Configuration
 
-Create `.mvn/ding.properties` in the project root.
+Settings can be written in two files with the same keys:
+
+- The project file, `.mvn/ding.properties` in the project root (the multi-module root), shared with everyone who builds the project.
+- The user file, `.m2/ding.properties` in your user home, applied to every project you build with mvn-ding loaded.
+
+The user file is at:
+
+| System | Location |
+| --- | --- |
+| Linux | `~/.m2/ding.properties`, such as `/home/you/.m2/ding.properties` |
+| macOS | `~/.m2/ding.properties`, such as `/Users/you/.m2/ding.properties` |
+| Windows | `%USERPROFILE%\.m2\ding.properties`, such as `C:\Users\you\.m2\ding.properties` |
+
+The home directory is the Java `user.home` of the Maven process. Both files are Java properties files, read once when the build starts.
+
+Any setting can also be given for a single invocation, as a Maven user property or an environment variable. Each key is resolved on its own, from the first of these that has a valid value:
+
+1. Maven user properties (`-Dding.*`)
+2. Environment variables (`MVN_DING_*`)
+3. The project file
+4. The user file
+5. Built-in defaults
 
 ```properties
 ding.mode=auto
@@ -85,9 +106,9 @@ ding.agents.codex=desktop-off
 | `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
 | `ding.personality` | `classic`, `minimal`, `friendly`, `dry`, `hype`, or the path of a pack file | `classic` | `MVN_DING_PERSONALITY` |
 | `ding.agents` | `on`, `off`, `desktop-off`, `long-builds` | `long-builds` | `MVN_DING_AGENTS` |
-| `ding.agents.<name>` | `on`, `off`, `desktop-off`, `long-builds` | The value of `ding.agents` | None; configure in `.mvn/ding.properties` |
+| `ding.agents.<name>` | `on`, `off`, `desktop-off`, `long-builds` | The value of `ding.agents` | `MVN_DING_AGENTS_<NAME>` |
 
-Settings take precedence in this order: Maven user properties (`-Dding.*`), environment variables, then `.mvn/ding.properties`. Per-agent `ding.agents.<name>` keys are read from `.mvn/ding.properties` only. Invalid values are ignored.
+Invalid values are ignored, and the next source in the order applies. In `MVN_DING_AGENTS_<NAME>`, `<NAME>` is the agent name in upper case with `-` and `.` written as `_`: the variable for `claude-code` is `MVN_DING_AGENTS_CLAUDE_CODE`. A relative `ding.personality` path starts at the project root wherever it is set, so use an absolute path in the user file.
 
 In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents follow `ding.agents`, which defaults to `long-builds`: the desktop notification and sound are delivered only when the build ran at least as long as `ding.long-build-threshold` (one minute), on success and on failure, because the person has usually stopped watching by then. Shorter builds get no popup. Failure and slow-build terminal lines remain enabled for builds of any length. `desktop-off` never shows a popup, `on` always does and `off` silences all output. A `ding.agents.<name>` key wins over `ding.agents`, whichever source each one comes from. `ding.mode=on` and `ding.mode=off` override agent policy.
 
@@ -108,7 +129,15 @@ ding.agents=on
 ding.agents.codex=desktop-off
 ```
 
-For a single build, use `-Dding.agents=on`. It is not the same as `-Dding.agent=<name>`, which says which agent is running.
+For a single invocation, use a user property or an environment variable, for every agent or for one:
+
+```sh
+mvn verify -Dding.agents=on
+mvn verify -Dding.agents.claude-code=on
+MVN_DING_AGENTS_CLAUDE_CODE=on mvn verify
+```
+
+`ding.agents` is not the same as `-Dding.agent=<name>`, which says which agent is running.
 
 The recognized agents and their markers are:
 
@@ -266,7 +295,7 @@ Before notifying, mvn-ding looks at the environment variables of the Maven proce
 | WSL | `WSL_DISTRO_NAME` or `WSL_INTEROP` set | Sent to Windows through `powershell.exe` | Same |
 | Headless Linux | None of `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS` set | Skipped | Still skipped: there is no desktop to reach |
 
-The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on` or `.mvn/ding.properties`. Enabling agents with `ding.agents=on` or `ding.agents.<name>=on` does not override these rules; only `ding.mode=on` does, as in the table. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
+The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on`, the project file or the user file. Enabling agents with `ding.agents=on` or `ding.agents.<name>=on` does not override these rules; only `ding.mode=on` does, as in the table. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
 
 ## Command hook
 
@@ -293,7 +322,7 @@ mvn-ding starts the program and does not wait for it, so the hook cannot delay o
 
 ### How the command line is read
 
-No shell is involved. Whitespace separates arguments; single and double quotes group text; inside double quotes `\"` is a double quote and `\\` a backslash, and any other backslash is kept as it is. Nothing is expanded: no `~`, variables, pipes or redirections. Use `sh -c '...'` if you want a shell. A line with an unclosed quote runs nothing: the `ding.command` from the highest-precedence source still wins, and mvn-ding does not fall back to a lower one such as the project file. Prefer an absolute program path. In `.mvn/ding.properties` the usual properties file rules apply first, so write each backslash twice there.
+No shell is involved. Whitespace separates arguments; single and double quotes group text; inside double quotes `\"` is a double quote and `\\` a backslash, and any other backslash is kept as it is. Nothing is expanded: no `~`, variables, pipes or redirections. Use `sh -c '...'` if you want a shell. A line with an unclosed quote runs nothing: the `ding.command` from the highest-precedence source still wins, and mvn-ding does not fall back to a lower one such as the project file. Prefer an absolute program path. In a settings file the usual properties file rules apply first, so write each backslash twice there.
 
 ### Variables given to the command
 
@@ -320,7 +349,7 @@ Build data is passed only through these environment variables, never on the comm
 
 ### Trust
 
-A repository can ship `.mvn/ding.properties`, so a `ding.command` there runs a command chosen by the repository when you build it, with your permissions and environment. Building a Maven project already runs code chosen by the repository (its plugins), so this is not a new class of risk, but check that file before building code you do not trust. Set your own hook through `MVN_DING_COMMAND`: it takes precedence over the project file.
+A repository can ship `.mvn/ding.properties`, so a `ding.command` there runs a command chosen by the repository when you build it, with your permissions and environment. Building a Maven project already runs code chosen by the repository (its plugins), so this is not a new class of risk, but check that file before building code you do not trust. Keep your own hook in the user file or in `MVN_DING_COMMAND`, not in a project file. The project file takes precedence over the user file, so a repository's `ding.command` replaces the one in your user file. `MVN_DING_COMMAND` and `-Dding.command` take precedence over both files: use the variable when your hook must not be replaced by a project.
 
 ## Using mvn-ding with output-rewriting extensions
 

@@ -190,6 +190,11 @@ final class MavenFixture {
         write(".mvn/ding.properties", properties);
     }
 
+    void configureUser(String properties) throws IOException {
+        Path file = Files.createDirectories(home.resolve(".m2")).resolve("ding.properties");
+        Files.writeString(file, properties);
+    }
+
     void removeExtension() throws IOException {
         Files.deleteIfExists(project.resolve(EXTENSIONS));
     }

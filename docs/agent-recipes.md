@@ -46,7 +46,7 @@ To change what reaches you without committing anything, set variables through th
 }
 ```
 
-`MVN_DING_AGENTS` takes `on`, `off`, `desktop-off` or `long-builds` the same way. A `ding.agents.claude-code` key in a project's `.mvn/ding.properties` still wins over it.
+`MVN_DING_AGENTS` takes `on`, `off`, `desktop-off` or `long-builds` the same way. A `ding.agents.claude-code` key, in a project's `.mvn/ding.properties` or in your `~/.m2/ding.properties`, still wins over it; `MVN_DING_AGENTS_CLAUDE_CODE` overrides that key.
 
 ### Claude Code's own notifications
 
