@@ -165,7 +165,7 @@ On Linux, each notification also carries the `x-canonical-private-synchronous` h
 | `dry` | `✅ shop · It passed. Noted.` | `❌ shop · Failed, with paperwork` | `🐢 shop · Passed, eventually` |
 | `hype` | `✅ shop · Boom, it passed` | `❌ shop · PLOT TWIST: build failed` | `🐢 shop · Slow burn, big win` |
 
-The packs other than `classic` have several variants per outcome, picked at random without an immediate repeat within one JVM. The short line is shown only when the body has a free line, so it never replaces a fact. Some situations have their own variants, in this order of preference: the first successful build after failures, a build of ten minutes or more, a build notably faster or slower than usual, and a build that ends between 22:00 and 05:00 local time. The first and third rely on the run history, so they need `ding.history=on` and follow the rules of the trend described above.
+The packs other than `classic` have several variants per outcome (ten in `friendly`, `dry` and `hype`), picked at random without an immediate repeat within one JVM. The short line is shown only when the body has a free line, so it never replaces a fact. Some situations have their own variants, in this order of preference: the first successful build after failures, a build of ten minutes or more, a build notably faster or slower than usual, and a build that ends between 22:00 and 05:00 local time. The first and third rely on the run history, so they need `ding.history=on` and follow the rules of the trend described above.
 
 ### Writing your own pack
 
