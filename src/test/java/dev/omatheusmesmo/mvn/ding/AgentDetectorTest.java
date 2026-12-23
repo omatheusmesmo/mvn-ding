@@ -10,6 +10,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
@@ -102,6 +103,11 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsMistralVibe() {
+        assertEquals(MISTRAL_VIBE, AgentDetector.detect(Map.of("VIBE_SESSION", "1")).orElseThrow());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -136,7 +142,8 @@ class AgentDetectorTest {
             "junie, junie",
             "antigravity, antigravity",
             "pi, pi",
-            "amazon-q, amazon-q"
+            "amazon-q, amazon-q",
+            "mistral-vibe, mistral-vibe"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
@@ -191,7 +198,7 @@ class AgentDetectorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GOOSE_PROVIDER", "GOOSE_MODEL", "JUNIE_DATA", "JUNIE_VERSION", "ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP", "AGY_CLI_HIDE_LOGO", "PI_CODING_AGENT_DIR"})
+    @ValueSource(strings = {"GOOSE_PROVIDER", "GOOSE_MODEL", "JUNIE_DATA", "JUNIE_VERSION", "ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP", "AGY_CLI_HIDE_LOGO", "PI_CODING_AGENT_DIR", "VIBE_HOME", "VIBE_SESSION_LOGGING__ENABLED"})
     void configurationVariablesAreNotMarkers(String variable) {
         assertTrue(AgentDetector.detect(Map.of(variable, "1")).isEmpty());
     }

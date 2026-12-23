@@ -10,6 +10,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 
@@ -34,7 +35,8 @@ final class AgentRegistry {
             agent(JUNIE, "JUNIE_SHIM_PATH"),
             agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"),
             agent(PI, "PI_CODING_AGENT"),
-            agent(AMAZON_Q, "AWS_EXECUTION_ENV").requiring(value -> value.contains("AmazonQ-For-CLI")));
+            agent(AMAZON_Q, "AWS_EXECUTION_ENV").requiring(value -> value.contains("AmazonQ-For-CLI")),
+            agent(MISTRAL_VIBE, "VIBE_SESSION"));
 
     private AgentRegistry() {
     }
