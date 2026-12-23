@@ -7,20 +7,26 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
  * A throwaway project built by a real Maven process with a cleared environment, so markers exported by the shell
- * running the tests cannot leak in. Desktop and sound tools are replaced by scripts that record their calls, and a
- * display is declared so that the build looks like a desktop session even on a headless CI runner.
+ * running the tests cannot leak in, and with its own user home, so the developer's Maven configuration cannot either.
+ * Where shell scripts run, desktop and sound tools are replaced by scripts that record their calls, and a display is
+ * declared so that the build looks like a desktop session even on a headless CI runner.
  */
 final class MavenFixture {
 
     private static final String EXTENSIONS = ".mvn/extensions.xml";
+    private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
+    private static final List<String> WINDOWS_VARIABLES = List.of(
+            "SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "TEMP", "TMP", "ProgramData", "ProgramFiles");
     private static final Duration BUILD_TIMEOUT = Duration.ofMinutes(5);
     private static final List<String> TOOLS = List.of("notify-send", "canberra-gtk-play", "pw-play", "paplay", "aplay");
 
@@ -29,6 +35,7 @@ final class MavenFixture {
     private final Path calls;
     private final Path share;
     private final Path cache;
+    private final Path home;
 
     MavenFixture(Path directory) throws IOException {
         project = Files.createDirectories(directory.resolve("project"));
@@ -36,6 +43,7 @@ final class MavenFixture {
         calls = directory.resolve("calls.log");
         share = directory.resolve("share");
         cache = directory.resolve("cache");
+        home = Files.createDirectories(directory.resolve("home"));
         for (String tool : TOOLS) {
             script(tool, "echo \"" + tool + " $*\" >> '" + calls + "'");
         }
@@ -48,8 +56,17 @@ final class MavenFixture {
         declareExtension("dev.omatheusmesmo", "mvn-ding", required("it.version"));
     }
 
+    void installForUser() throws IOException {
+        Path userExtensions = Files.createDirectories(home.resolve(".m2")).resolve("extensions.xml");
+        Files.writeString(userExtensions, extensions("dev.omatheusmesmo", "mvn-ding", required("it.version")));
+    }
+
     void declareExtension(String group, String artifact, String version) throws IOException {
-        write(EXTENSIONS, """
+        write(EXTENSIONS, extensions(group, artifact, version));
+    }
+
+    private static String extensions(String group, String artifact, String version) {
+        return """
                 <extensions>
                   <extension>
                     <groupId>%s</groupId>
@@ -57,7 +74,7 @@ final class MavenFixture {
                     <version>%s</version>
                   </extension>
                 </extensions>
-                """.formatted(group, artifact, version));
+                """.formatted(group, artifact, version);
     }
 
     void daemonCapabilities(String capabilities) throws IOException {
@@ -117,17 +134,25 @@ final class MavenFixture {
     void reactor(String... healthy) throws IOException {
         List<String> modules = new ArrayList<>(Arrays.asList(healthy));
         modules.add("broken");
+        reactor(modules, List.of("broken"), Map.of());
+    }
+
+    void reactor(List<String> modules, List<String> broken, Map<String, String> dependencies) throws IOException {
         String declared = modules.stream()
                 .map(module -> "<module>" + module + "</module>")
                 .collect(Collectors.joining());
         write("pom.xml", pom("parent", "pom", "<modules>" + declared + "</modules>"));
         for (String module : modules) {
-            write(module + "/pom.xml", pom(module, "jar", ""));
+            write(module + "/pom.xml", pom(module, "jar", dependency(dependencies.get(module))));
         }
-        for (String module : healthy) {
-            write(module + "/src/main/java/Healthy.java", "class Healthy {}");
+        for (String module : broken) {
+            write(module + "/src/main/java/Broken.java", "class Broken {");
         }
-        write("broken/src/main/java/Broken.java", "class Broken {");
+        for (String module : modules) {
+            if (!broken.contains(module)) {
+                write(module + "/src/main/java/Healthy.java", "class Healthy {}");
+            }
+        }
     }
 
     void unreadableProject() throws IOException {
@@ -153,7 +178,7 @@ final class MavenFixture {
     Run buildWith(Path mavenHome, Map<String, String> variables, String... arguments)
             throws IOException, InterruptedException {
         List<String> command = new ArrayList<>(List.of(
-                mavenHome.resolve("bin/mvn").toString(),
+                mavenHome.resolve(WINDOWS ? "bin/mvn.cmd" : "bin/mvn").toString(),
                 "--batch-mode",
                 "--no-transfer-progress",
                 "-Dstyle.color=never",
@@ -167,8 +192,9 @@ final class MavenFixture {
                 .redirectErrorStream(true)
                 .redirectOutput(log.toFile());
         builder.environment().clear();
-        builder.environment().put("PATH", tools + ":/usr/bin:/bin");
-        builder.environment().put("HOME", System.getProperty("user.home"));
+        builder.environment().putAll(systemVariables());
+        builder.environment().put("HOME", home.toString());
+        builder.environment().put("MAVEN_OPTS", "-Duser.home=" + home);
         builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
         builder.environment().put("DISPLAY", ":99");
         builder.environment().put("XDG_DATA_DIRS", share.toString());
@@ -182,6 +208,20 @@ final class MavenFixture {
         }
         Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
         return new Run(process.exitValue(), Files.readString(log), elapsed);
+    }
+
+    private Map<String, String> systemVariables() {
+        if (!WINDOWS) {
+            return Map.of("PATH", tools + ":/usr/bin:/bin");
+        }
+        Map<String, String> variables = new HashMap<>();
+        for (String name : WINDOWS_VARIABLES) {
+            Optional.ofNullable(System.getenv(name)).ifPresent(value -> variables.put(name, value));
+        }
+        String system = System.getenv("SystemRoot");
+        variables.put("PATH", system + "\\System32;" + system);
+        variables.put("USERPROFILE", home.toString());
+        return variables;
     }
 
     String toolCalls() throws IOException {
@@ -206,6 +246,9 @@ final class MavenFixture {
     }
 
     private void script(String name, String body) throws IOException {
+        if (WINDOWS) {
+            return;
+        }
         Path script = Files.writeString(tools.resolve(name), "#!/bin/sh\n" + body + "\n");
         Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwxr-xr-x"));
     }
@@ -250,6 +293,21 @@ final class MavenFixture {
                   </pluginManagement>
                 </build>
                 """;
+    }
+
+    private static String dependency(String artifact) {
+        if (artifact == null) {
+            return "";
+        }
+        return """
+                <dependencies>
+                  <dependency>
+                    <groupId>dev.omatheusmesmo.fixture</groupId>
+                    <artifactId>%s</artifactId>
+                    <version>1.0.0</version>
+                  </dependency>
+                </dependencies>
+                """.formatted(artifact);
     }
 
     static String required(String property) {

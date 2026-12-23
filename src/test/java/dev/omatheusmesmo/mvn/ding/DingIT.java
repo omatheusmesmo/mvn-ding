@@ -145,6 +145,38 @@ class DingIT {
     }
 
     @Test
+    void modulesSkippedAfterAFailureAreNotReportedAsFailed() throws Exception {
+        fixture.reactor(List.of("broken", "downstream"), List.of("broken"), Map.of("downstream", "broken"));
+
+        MavenFixture.Run run = fixture.build(Map.of(), "compile");
+
+        assertNotEquals(0, run.exitCode(), run.output());
+        assertTrue(run.output().contains("SKIPPED"), run.output());
+        assertEquals(1, run.pluginLines().size(), run.output());
+        String line = run.pluginLines().get(0);
+        assertTrue(line.startsWith("[WARNING] [mvn-ding] "), run.output());
+        assertTrue(line.contains("parent"), run.output());
+        assertTrue(line.contains("broken"), run.output());
+        assertTrue(!line.contains("downstream"), run.output());
+    }
+
+    @Test
+    void failAtEndNamesEveryFailedModuleOnOneLine() throws Exception {
+        fixture.reactor(List.of("first", "healthy", "second"), List.of("first", "second"), Map.of());
+
+        MavenFixture.Run run = fixture.build(Map.of(), "compile", "--fail-at-end");
+
+        assertNotEquals(0, run.exitCode(), run.output());
+        assertEquals(1, run.pluginLines().size(), run.output());
+        String line = run.pluginLines().get(0);
+        assertTrue(line.startsWith("[WARNING] [mvn-ding] "), run.output());
+        assertTrue(line.contains("parent"), run.output());
+        assertTrue(line.contains("first"), run.output());
+        assertTrue(line.contains("second"), run.output());
+        assertTrue(!line.contains("healthy"), run.output());
+    }
+
+    @Test
     void buildFailingBeforeAnyModuleStillNotifies() throws Exception {
         fixture.unreadableProject();
 

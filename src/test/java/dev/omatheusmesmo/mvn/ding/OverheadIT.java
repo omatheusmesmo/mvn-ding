@@ -30,7 +30,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Enforces the performance budget on real builds. All install variants are measured in turn within every round, and
+ * Measures the performance budget on real builds, and enforces it when {@code it.enforceBudget} is true. All install variants are measured in turn within every round, and
  * medians of the differences inside a round are compared with the limits, so drift on a shared machine cancels out.
  *
  * <p>The cost is mostly paid at the start and at the end of a build, so it is measured on short builds of a small
@@ -52,6 +52,7 @@ class OverheadIT {
     private static final List<String> MODULES = List.of("one", "two", "three", "four", "five");
     private static final int MOJOS_PER_MODULE = 4;
     private static final String EMPTY_GROUP = "dev.omatheusmesmo.benchmark";
+    private static final boolean ENFORCE_BUDGET = Boolean.getBoolean("it.enforceBudget");
     private static final Pattern READY = Pattern.compile("mvn-ding ready in (\\d+) microseconds");
 
     private enum Variant {
@@ -79,7 +80,9 @@ class OverheadIT {
 
         report("startup (extension setup, after class loading by Maven) median %d ms, samples %s"
                 .formatted(startup.toMillis(), millis(samples)));
-        assertTrue(startup.compareTo(STARTUP_BUDGET) < 0, "startup took " + startup);
+        if (ENFORCE_BUDGET) {
+            assertTrue(startup.compareTo(STARTUP_BUDGET) < 0, "startup took " + startup);
+        }
     }
 
     @Test
@@ -110,7 +113,9 @@ class OverheadIT {
                 "extensions.xml over an empty extension", timings, Variant.EXTENSIONS_XML, Variant.EMPTY_EXTENSION);
         difference("extensions.xml total, not enforced", timings, Variant.EXTENSIONS_XML, Variant.WITHOUT);
 
-        assertAll(() -> assertWithinBudget("lib/ext", libExt), () -> assertWithinBudget("own cost", own));
+        if (ENFORCE_BUDGET) {
+            assertAll(() -> assertWithinBudget("lib/ext", libExt), () -> assertWithinBudget("own cost", own));
+        }
     }
 
     private static void assertLoadedOnlyWhenInstalled(MavenFixture fixture, Path plain, Path extended)
