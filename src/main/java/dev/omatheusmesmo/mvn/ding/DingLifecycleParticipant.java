@@ -62,13 +62,14 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         }
         EventAggregator aggregator =
                 new EventAggregator(System::nanoTime, config.slowBuildThreshold(), directoryName(request));
+        boolean forced = config.mode() == DingMode.ON;
         listener = new BuildEventListener(
-                request.getExecutionListener(), aggregator, summary -> publish(summary, plan));
+                request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced));
         request.setExecutionListener(listener);
         LOGGER.debug("mvn-ding ready in {} microseconds", (System.nanoTime() - started) / 1000);
     }
 
-    private static void publish(BuildSummary summary, DeliveryPlan plan) {
+    private static void publish(BuildSummary summary, DeliveryPlan plan, boolean forced) {
         String operatingSystem = System.getProperty("os.name");
         MessageFormatter formatter =
                 MessageFormatter.forSystem(operatingSystem, System.getProperty("sun.jnu.encoding"));
@@ -81,7 +82,8 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
                     new ProcessCommandRunner(COMMAND_BUDGET),
                     plan.sound(),
                     System.getenv(),
-                    System.getProperty("user.home"));
+                    System.getProperty("user.home"),
+                    forced);
             new NotificationDispatcher(DELIVERY_DEADLINE).dispatch(channels, formatter.notification(summary));
         }
     }

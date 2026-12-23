@@ -32,8 +32,7 @@ class DesktopNotifiersTest {
     @ParameterizedTest
     @CsvSource({"Linux, LinuxNotifier", "Mac OS X, MacNotifier", "Windows 11, WindowsNotifier"})
     void selectsTheNotifierForTheOperatingSystem(String system, String expected) {
-        List<Notifier> channels = DesktopNotifiers
-                .forOperatingSystem(system, new RecordingRunner(CommandResult.SUCCEEDED), true, Map.of(), "/home/user");
+        List<Notifier> channels = select(system, Map.of("DISPLAY", ":0"), new RecordingRunner(CommandResult.SUCCEEDED));
 
         assertEquals(
                 List.of(expected),
@@ -42,9 +41,32 @@ class DesktopNotifiersTest {
 
     @Test
     void unsupportedSystemHasNoNotifier() {
-        assertTrue(DesktopNotifiers
-                .forOperatingSystem("FreeBSD", new RecordingRunner(CommandResult.SUCCEEDED), true, Map.of(), "/home/user")
-                .isEmpty());
+        assertTrue(select("FreeBSD", Map.of(), new RecordingRunner(CommandResult.SUCCEEDED)).isEmpty());
+    }
+
+    @Test
+    void headlessLinuxHasNoNotifier() {
+        assertTrue(select("Linux", Map.of(), new RecordingRunner(CommandResult.SUCCEEDED)).isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            ''          | MVN_DING_TITLE/w:MVN_DING_BODY/w:MVN_DING_SOUND/pw
+            USERPROFILE | USERPROFILE:MVN_DING_TITLE/w:MVN_DING_BODY/w:MVN_DING_SOUND/pw
+            """)
+    void wslSendsTheWindowsToastAndSharesItsTextWithWindows(String alreadyShared, String expected) {
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
+        Map<String, String> environment = Map.of(
+                "WSL_DISTRO_NAME", "Ubuntu",
+                "WSLENV", alreadyShared,
+                "XDG_CACHE_HOME", directory.toString());
+
+        select("Linux", environment, runner).forEach(channel -> channel.send(FAILURE));
+
+        assertTrue(runner.ran.isEmpty());
+        assertEquals("powershell.exe", runner.launched.get(0).get(0));
+        assertEquals(expected, runner.environments.get(0).get(WindowsNotifier.WSL_SHARING_VARIABLE));
+        assertEquals(FAILURE.body(), runner.environments.get(0).get(WindowsNotifier.BODY_VARIABLE));
     }
 
     @Test
@@ -177,6 +199,7 @@ class DesktopNotifiersTest {
         assertFalse(script.contains(FAILURE.body()));
         assertFalse(script.contains("\""));
         assertTrue(script.contains("Notification.Reminder"));
+        assertFalse(runner.environments.get(0).containsKey(WindowsNotifier.WSL_SHARING_VARIABLE));
         assertEquals(FAILURE.body(), runner.environments.get(0).get(WindowsNotifier.BODY_VARIABLE));
     }
 
@@ -328,6 +351,10 @@ class DesktopNotifiersTest {
         assertEquals(
                 directory.resolve("cache/slow.wav").toString(),
                 windows.environments.get(0).get(WindowsNotifier.SOUND_VARIABLE));
+    }
+
+    private List<Notifier> select(String system, Map<String, String> environment, CommandRunner runner) {
+        return DesktopNotifiers.forOperatingSystem(system, runner, true, environment, "/home/user", false);
     }
 
     private void installSystemSounds() throws IOException {

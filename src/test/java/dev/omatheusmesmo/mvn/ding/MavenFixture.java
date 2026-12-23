@@ -15,7 +15,8 @@ import java.util.stream.IntStream;
 
 /**
  * A throwaway project built by a real Maven process with a cleared environment, so markers exported by the shell
- * running the tests cannot leak in. Desktop and sound tools are replaced by scripts that record their calls.
+ * running the tests cannot leak in. Desktop and sound tools are replaced by scripts that record their calls, and a
+ * display is declared so that the build looks like a desktop session even on a headless CI runner.
  */
 final class MavenFixture {
 
@@ -169,6 +170,7 @@ final class MavenFixture {
         builder.environment().put("PATH", tools + ":/usr/bin:/bin");
         builder.environment().put("HOME", System.getProperty("user.home"));
         builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+        builder.environment().put("DISPLAY", ":99");
         builder.environment().put("XDG_DATA_DIRS", share.toString());
         builder.environment().put("XDG_CACHE_HOME", cache.toString());
         builder.environment().putAll(variables);

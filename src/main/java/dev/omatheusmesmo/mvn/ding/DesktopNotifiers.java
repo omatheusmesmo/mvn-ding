@@ -7,19 +7,42 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public final class DesktopNotifiers {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(DesktopNotifiers.class);
     private static final String DEFAULT_DATA_DIRECTORIES = "/usr/local/share:/usr/share";
     private static final Path MAC_SOUNDS = Path.of("/System/Library/Sounds");
 
     private DesktopNotifiers() {
     }
 
-    /** Selects the channels that apply to this system, which may be none. */
+    /**
+     * Selects the channels that apply to this system and session, which may be none. Forced delivery ignores the signs
+     * of a remote or automated session.
+     */
     public static List<Notifier> forOperatingSystem(
-            String name, CommandRunner runner, boolean sound, Map<String, String> environment, String userHome) {
-        String system = name.toLowerCase(Locale.ROOT);
+            String name,
+            CommandRunner runner,
+            boolean sound,
+            Map<String, String> environment,
+            String userHome,
+            boolean forced) {
+        DesktopRoute route = DesktopRoute.of(name, environment, forced);
+        LOGGER.debug("mvn-ding: desktop delivery {}: {}", route.target(), route.reason());
         BundledAssets bundled = BundledAssets.in(environment, userHome);
+        return switch (route.target()) {
+            case NONE -> List.of();
+            case WINDOWS_HOST -> List.of(WindowsNotifier.acrossWsl(runner, sound, bundled, environment.get("WSLENV")));
+            case LOCAL -> local(name, runner, sound, environment, bundled);
+        };
+    }
+
+    private static List<Notifier> local(
+            String name, CommandRunner runner, boolean sound, Map<String, String> environment, BundledAssets bundled) {
+        String system = name.toLowerCase(Locale.ROOT);
         if (system.startsWith("linux")) {
             return List.of(new LinuxNotifier(runner, sound, dataDirectories(environment), bundled));
         }
