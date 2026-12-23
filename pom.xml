@@ -50,7 +50,7 @@
     <maven.version>3.10.0</maven.version>
     <slf4j.version>2.0.20</slf4j.version>
     <it.maven.home>${maven.home}</it.maven.home>
-    <surefire.version>3.6.1</surefire.version>
+    <surefire.version>3.7.0</surefire.version>
     <it.excludedGroups></it.excludedGroups>
     <it.enforceBudget>false</it.enforceBudget>
     <junit.version>6.1.3</junit.version>
