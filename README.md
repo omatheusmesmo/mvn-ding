@@ -117,6 +117,7 @@ The recognized agents and their markers are:
 | `antigravity` | `ANTIGRAVITY_AGENT` |
 | `pi` | `PI_CODING_AGENT` |
 | `amazon-q` | `AWS_EXECUTION_ENV` containing `AmazonQ-For-CLI` |
+| `mistral-vibe` | `VIBE_SESSION` |
 
 The agent is decided by the first of these that applies:
 
