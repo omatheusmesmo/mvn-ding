@@ -1,0 +1,65 @@
+package dev.omatheusmesmo.mvn.ding;
+
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** The agents this extension knows about, each with the environment variables that reveal it. */
+final class AgentRegistry {
+
+    static final List<Agent> AGENTS = List.of(
+            agent(KILO, "KILO", "KILOCODE_VERSION").superseding(OPENCODE),
+            agent(CLAUDE_CODE, "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"),
+            agent(OPENCODE, "OPENCODE", "OPENCODE_SESSION_ID"),
+            agent(CODEX, "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_CI"),
+            agent(CURSOR, "CURSOR_AGENT", "CURSOR_CONVERSATION_ID"),
+            agent(GEMINI_CLI, "GEMINI_CLI"),
+            agent(COPILOT_CLI, "COPILOT_CLI"));
+
+    private AgentRegistry() {
+    }
+
+    static boolean isRegistered(String name) {
+        return AGENTS.stream().anyMatch(agent -> agent.name().equals(name));
+    }
+
+    /** Names of the agents whose markers are set, without those that another marked agent supersedes. */
+    static List<String> markedIn(Map<String, String> environment) {
+        List<Agent> marked = AGENTS.stream()
+                .filter(agent -> agent.isMarkedIn(environment))
+                .toList();
+        Set<String> superseded = marked.stream()
+                .flatMap(agent -> agent.supersedes().stream())
+                .collect(Collectors.toSet());
+        return marked.stream()
+                .map(Agent::name)
+                .filter(name -> !superseded.contains(name))
+                .toList();
+    }
+
+    private static Agent agent(String name, String... markers) {
+        return new Agent(name, List.of(markers), Set.of());
+    }
+
+    record Agent(String name, List<String> markers, Set<String> supersedes) {
+
+        Agent superseding(String... others) {
+            return new Agent(name, markers, Set.of(others));
+        }
+
+        boolean isMarkedIn(Map<String, String> environment) {
+            return markers.stream()
+                    .map(environment::get)
+                    .anyMatch(value -> value != null && !value.isBlank());
+        }
+    }
+}

@@ -52,7 +52,8 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         Map<String, String> environment = System.getenv();
         DingConfig config =
                 DingConfigLoader.load(configurationFile(request), environment, request.getUserProperties());
-        Optional<String> agent = AgentDetector.detect(environment);
+        Optional<String> agent = AgentDetector.detect(
+                environment, request.getUserProperties().getProperty(AgentDetector.OVERRIDE_PROPERTY));
         DeliveryPlan plan = DeliveryPlan.of(config, agent);
         LOGGER.debug("mvn-ding: agent {}, {}", agent.orElse("none"), plan);
         if (plan.silent()) {
