@@ -85,7 +85,7 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         if (plan.terminal()) {
             formatter.terminalLine(summary).ifPresent(line -> LOGGER.warn("{}", line));
         }
-        if (plan.desktop()) {
+        if (plan.desktopFor(summary.duration())) {
             List<Notifier> channels = DesktopNotifiers.forOperatingSystem(
                     operatingSystem,
                     new ProcessCommandRunner(COMMAND_BUDGET),

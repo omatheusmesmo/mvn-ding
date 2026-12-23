@@ -2,6 +2,9 @@ package dev.omatheusmesmo.mvn.ding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -27,7 +30,7 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, soundSetting, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.OFF),
-                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF, "classic");
+                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF, "classic", Duration.ofMinutes(1));
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));
@@ -53,9 +56,41 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, true, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.DESKTOP_OFF),
-                DingDetail.FULL, true, defaultPolicy, "classic");
+                DingDetail.FULL, true, defaultPolicy, "classic", Duration.ofMinutes(1));
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "none", value = {
+        "AUTO, LONG_BUILDS, claude-code, SUCCESS, 59,  false, false",
+        "AUTO, LONG_BUILDS, claude-code, SUCCESS, 60,  true,  false",
+        "AUTO, LONG_BUILDS, claude-code, FAILURE, 59,  false, true",
+        "AUTO, LONG_BUILDS, claude-code, FAILURE, 61,  true,  true",
+        "AUTO, LONG_BUILDS, unknown,     SUCCESS, 61,  true,  false",
+        "AUTO, LONG_BUILDS, none,        SUCCESS, 1,   true,  false",
+        "AUTO, ON,          claude-code, SUCCESS, 1,   true,  false",
+        "AUTO, DESKTOP_OFF, claude-code, SUCCESS, 600, false, false",
+        "AUTO, DESKTOP_OFF, claude-code, FAILURE, 600, false, true",
+        "AUTO, OFF,         claude-code, FAILURE, 600, false, false",
+        "ON,   LONG_BUILDS, claude-code, SUCCESS, 1,   true,  false",
+        "OFF,  LONG_BUILDS, claude-code, FAILURE, 600, false, false"
+    })
+    void longBuildsPolicyDecidesTheDesktopFromTheBuildDuration(
+            DingMode mode, AgentPolicy policy, String agent, Outcome outcome, long seconds,
+            boolean desktop, boolean line) {
+        DingConfig config = new DingConfig(
+                mode, true, Optional.empty(), Map.of(), DingDetail.FULL, true, policy, "classic",
+                Duration.ofMinutes(1));
+        BuildSummary summary = new BuildSummary(
+                "shop", outcome, Duration.ofSeconds(seconds), Optional.empty(), 1, 1,
+                outcome == Outcome.FAILURE ? 1 : 0, 0, List.of(), Optional.empty(), List.of(), List.of());
+
+        DeliveryPlan plan = DeliveryPlan.of(config, Optional.ofNullable(agent));
+
+        assertEquals(desktop, plan.desktopFor(summary.duration()));
+        assertEquals(line, plan.terminal()
+                && new MessageFormatter(StandardCharsets.UTF_8).terminalLine(summary).isPresent());
     }
 }

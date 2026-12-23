@@ -12,7 +12,8 @@ public record DingConfig(
         DingDetail detail,
         boolean history,
         AgentPolicy defaultAgentPolicy,
-        String personality) {
+        String personality,
+        Duration longBuildThreshold) {
 
     public DingConfig {
         agentPolicies = Map.copyOf(agentPolicies);
@@ -20,7 +21,7 @@ public record DingConfig(
 
     public static DingConfig defaults() {
         return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true,
-                AgentPolicy.DESKTOP_OFF, Personality.CLASSIC);
+                AgentPolicy.LONG_BUILDS, Personality.CLASSIC, Duration.ofMinutes(1));
     }
 
     public AgentPolicy policyFor(String agent) {

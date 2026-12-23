@@ -66,6 +66,7 @@ Create `.mvn/ding.properties` in the project root.
 ding.mode=auto
 ding.sound=on
 ding.slow-build-threshold=PT2M
+ding.long-build-threshold=PT1M
 ding.detail=full
 ding.personality=classic
 ding.agents.codex=desktop-off
@@ -76,15 +77,20 @@ ding.agents.codex=desktop-off
 | `ding.mode` | `auto`, `on`, `off` | `auto` | `MVN_DING_MODE` |
 | `ding.sound` | `on`, `off` | `on` | `MVN_DING_SOUND` |
 | `ding.slow-build-threshold` | Positive ISO-8601 duration, such as `PT2M` | Disabled | `MVN_DING_SLOW_BUILD_THRESHOLD` |
+| `ding.long-build-threshold` | Positive ISO-8601 duration, such as `PT5M` | `PT1M` | `MVN_DING_LONG_BUILD_THRESHOLD` |
 | `ding.detail` | `short`, `full` | `full` | `MVN_DING_DETAIL` |
 | `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
 | `ding.personality` | `classic`, `minimal`, `friendly`, `dry`, `hype`, or the path of a pack file | `classic` | `MVN_DING_PERSONALITY` |
-| `ding.agents` | `on`, `off`, `desktop-off` | `desktop-off` | `MVN_DING_AGENTS` |
-| `ding.agents.<name>` | `on`, `off`, `desktop-off` | The value of `ding.agents` | None; configure in `.mvn/ding.properties` |
+| `ding.agents` | `on`, `off`, `desktop-off`, `long-builds` | `long-builds` | `MVN_DING_AGENTS` |
+| `ding.agents.<name>` | `on`, `off`, `desktop-off`, `long-builds` | The value of `ding.agents` | None; configure in `.mvn/ding.properties` |
 
 Settings take precedence in this order: Maven user properties (`-Dding.*`), environment variables, then `.mvn/ding.properties`. Per-agent `ding.agents.<name>` keys are read from `.mvn/ding.properties` only. Invalid values are ignored.
 
-In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents follow `ding.agents`, which defaults to `desktop-off`: desktop delivery is disabled, while failure and slow-build terminal lines remain enabled. `on` enables desktop notifications and `off` silences all output. A `ding.agents.<name>` key wins over `ding.agents`, whichever source each one comes from. `ding.mode=on` and `ding.mode=off` override agent policy.
+In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents follow `ding.agents`, which defaults to `long-builds`: the desktop notification and sound are delivered only when the build ran at least as long as `ding.long-build-threshold` (one minute), on success and on failure, because the person has usually stopped watching by then. Shorter builds get no popup. Failure and slow-build terminal lines remain enabled for builds of any length. `desktop-off` never shows a popup, `on` always does and `off` silences all output. A `ding.agents.<name>` key wins over `ding.agents`, whichever source each one comes from. `ding.mode=on` and `ding.mode=off` override agent policy.
+
+The default for detected agents changed from `desktop-off`, which was the default up to 0.1.0. To keep the old behaviour, set `ding.agents=desktop-off`.
+
+Some IDE terminals carry an agent marker, such as `CLAUDECODE=1`, while a person types the command. Those builds follow the agent policy, so by default only long ones notify. Set `MVN_DING_AGENT=none` in that terminal to be notified about every build.
 
 To turn notifications on for all agents, including `unknown` ones and names set with the override described below:
 
@@ -249,7 +255,7 @@ Extensions such as [Muninn](https://github.com/maveniverse/muninn) and [Maven Si
 
 - With Maven Silent Extension, the mvn-ding line stays on the console.
 - With Muninn capturing on Maven 3, the mvn-ding line goes to `target/muninn-output/build.log` instead of the console, and counts as one logged warning in Muninn's report. The agent already gets the failure from that report.
-- Desktop notifications are not affected. With the default agent policy a detected agent gets no popup, so set `ding.agents.<name>=on` if you want to be told when such a build ends.
+- Desktop notifications are not affected. With the default agent policy a detected agent gets a popup only for long builds, so set `ding.agents.<name>=on` if you want to be told when every such build ends.
 
 See [the coexistence spike](docs/output-extension-coexistence-spike.md) for the tested versions.
 

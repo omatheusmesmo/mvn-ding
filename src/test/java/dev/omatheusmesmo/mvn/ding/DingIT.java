@@ -189,6 +189,17 @@ class DingIT {
     }
 
     @Test
+    void agentBuildLongerThanTheThresholdNotifiesThePerson() throws Exception {
+        fixture.project();
+
+        MavenFixture.Run run = fixture.build(AGENT, "validate", "-Dding.long-build-threshold=PT0.001S");
+
+        assertEquals(0, run.exitCode(), run.output());
+        assertEquals(List.of(), run.pluginLines(), run.output());
+        assertTrue(fixture.popups().contains("Build succeeded"), fixture.toolCalls());
+    }
+
+    @Test
     void agentFailureKeepsOnlyTheTerminalLine() throws Exception {
         fixture.brokenProject();
 
