@@ -3,6 +3,7 @@ package dev.omatheusmesmo.mvn.ding;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLINE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
@@ -137,6 +138,16 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsCline() {
+        assertEquals(CLINE, AgentDetector.detect(Map.of("CLINE_ACTIVE", "true")).orElseThrow());
+    }
+
+    @Test
+    void clineWithAnotherValueIsNotAMarker() {
+        assertTrue(AgentDetector.detect(Map.of("CLINE_ACTIVE", "0")).isEmpty());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -175,7 +186,8 @@ class AgentDetectorTest {
             "mistral-vibe, mistral-vibe",
             "grok-build, grok-build",
             "windsurf, windsurf",
-            "warp, warp"
+            "warp, warp",
+            "cline, cline"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
