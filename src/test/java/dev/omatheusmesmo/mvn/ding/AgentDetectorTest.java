@@ -1,20 +1,30 @@
 package dev.omatheusmesmo.mvn.ding;
 
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AUGGIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLINE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_VSCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CRUSH;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.DEVIN;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GROK_BUILD;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.KIRO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCLAW;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENHANDS;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.QODER;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.QWEN_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WARP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WINDSURF;
@@ -148,6 +158,68 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsClineCliThroughItsWrapper() {
+        Map<String, String> environment =
+                Map.of("CLINE_WRAPPER_PATH", "/usr/lib/node_modules/cline/bin/cline");
+
+        assertEquals(CLINE, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "AMP_CURRENT_THREAD_ID, T-1234, amp",
+            "QWEN_CODE, 1, qwen-code",
+            "CRUSH, 1, crush",
+            "AUGMENT_AGENT, 1, auggie",
+            "AGENT_CONTEXT_OUT, /tmp/context, kiro",
+            "AGENT_DISPLAY_OUT, /tmp/display, kiro",
+            "QODER_AGENT, 1, qoder",
+            "AI_AGENT, openhands, openhands",
+            "AI_AGENT, devin_2026.12.1_agent, devin",
+            "OPENCLAW_SHELL, exec, openclaw",
+            "COPILOT_AGENT, 1, copilot-vscode"
+    })
+    void detectsAgentsKnownFromDocumentationOrSource(String marker, String value, String expected) {
+        assertEquals(expected, AgentDetector.detect(Map.of(marker, value)).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "QWEN_CODE, 0",
+            "CRUSH, /home/dev/crush",
+            "AUGMENT_AGENT, false",
+            "OPENCLAW_SHELL, tui-local",
+            "OPENCLAW_SHELL, acp-client",
+            "COPILOT_AGENT, 0",
+            "CLINE_WRAPPER_PATH, /opt/other/bin/tool"
+    })
+    void otherValuesOfThoseVariablesAreNotMarkers(String variable, String value) {
+        assertTrue(AgentDetector.detect(Map.of(variable, value)).isEmpty());
+    }
+
+    @Test
+    void ampWinsOverTheClaudeCodeMarkerItSetsItself() {
+        Map<String, String> environment = Map.of("CLAUDECODE", "1", "AGENT", AMP, "AMP_CURRENT_THREAD_ID", "T-1");
+
+        assertEquals(AMP, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void kiroWinsOverTheAmazonQMarkerOfItsPredecessor() {
+        Map<String, String> environment =
+                Map.of("AGENT_CONTEXT_OUT", "/tmp/context", "AWS_EXECUTION_ENV", "AmazonQ-For-CLI");
+
+        assertEquals(KIRO, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
+    void copilotCliStartedInAVsCodeAgentTerminalIsCopilotCli() {
+        Map<String, String> environment = Map.of("COPILOT_CLI", "1", "COPILOT_AGENT", "1");
+
+        assertEquals(COPILOT_CLI, AgentDetector.detect(environment).orElseThrow());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -187,7 +259,17 @@ class AgentDetectorTest {
             "grok-build, grok-build",
             "windsurf, windsurf",
             "warp, warp",
-            "cline, cline"
+            "cline, cline",
+            "amp, amp",
+            "qwen-code, qwen-code",
+            "crush, crush",
+            "auggie, auggie",
+            "kiro, kiro",
+            "qoder, qoder",
+            "openhands, openhands",
+            "devin, devin",
+            "openclaw, openclaw",
+            "copilot-vscode, copilot-vscode"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
