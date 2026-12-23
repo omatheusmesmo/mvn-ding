@@ -137,6 +137,7 @@ Some agents are covered from their documentation or source only, without a check
 - `windsurf`: the variable is known from user reports, not from official documentation, and Cascade has since been replaced by Devin Local, which may not set it.
 - `warp`: the variable is set for runs started through the agent driver (`oz agent run` and cloud runs). No variable was found for commands the interactive Warp Agent runs, so those are not detected.
 - `cline`: the variable is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. Cline running outside VS Code sets no variable.
+- Gemini Code Assist agent mode in VS Code runs the Gemini CLI, so its builds are expected to be detected as `gemini-cli`. Agent mode in IntelliJ has no known variable.
 
 The agent is decided by the first of these that applies:
 
