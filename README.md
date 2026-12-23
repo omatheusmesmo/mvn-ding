@@ -4,7 +4,7 @@ Desktop notifications with sound when a Maven build ends. `mvn-ding` is a local 
 
 ## Requirements
 
-- Java 17 or later.
+- Java 17 or later for the JVM that runs Maven. Your project can still compile for older Java versions.
 - Maven 3.10 or later. The CI also checks Maven 4.0.0-rc-7.
 - A desktop notification service. Linux uses `notify-send`; macOS uses `osascript`; Windows uses PowerShell toast notifications.
 
@@ -250,7 +250,7 @@ The popup names only the slowest module and the slowest goal.
 - On macOS, notifications cannot set an icon. Linux icon detection checks common theme locations. Windows toast delivery is launched without waiting; macOS and Windows are covered by fake-runner tests, while end-to-end notification tests run on Linux.
 - `-q` hides the terminal line.
 - mvnd 1.0.3 works when the extension is declared in the project's `.mvn/extensions.xml`: builds do not share state and each build sees the environment of the client that started it. mvnd 1.0.3 embeds Maven 3.9.11, which does not read `~/.m2/extensions.xml`, so the per-user install has no effect there. Popup symbols follow the locale the daemon was started with. See [the mvnd spike](docs/mvnd-compat-spike.md).
-- A runtime too old for the extension's Java baseline may load Maven without loading the extension, with no explicit warning.
+- When Maven 3.10 runs on a Java older than 17, the build works but mvn-ding does not load, and neither Maven nor mvn-ding says so. Check the `Java version` line of `mvn -v`. See [the Java 8 decision](docs/java-8-decision.md).
 
 ### Where desktop delivery is skipped or rerouted
 
