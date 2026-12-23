@@ -5,6 +5,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 
@@ -23,7 +24,8 @@ final class AgentRegistry {
             agent(CODEX, "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_CI"),
             agent(CURSOR, "CURSOR_AGENT", "CURSOR_CONVERSATION_ID"),
             agent(GEMINI_CLI, "GEMINI_CLI"),
-            agent(COPILOT_CLI, "COPILOT_CLI"));
+            agent(COPILOT_CLI, "COPILOT_CLI"),
+            agent(GOOSE, "GOOSE_TERMINAL"));
 
     private AgentRegistry() {
     }
