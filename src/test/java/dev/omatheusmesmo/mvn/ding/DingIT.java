@@ -353,6 +353,36 @@ class DingIT {
     }
 
     @Test
+    void userFileAppliesToAProjectWithoutItsOwnSettings() throws Exception {
+        fixture.project();
+        fixture.configureUser("ding.agents=on");
+
+        fixture.build(AGENT, "validate");
+
+        assertTrue(fixture.popups().contains("Build succeeded"), fixture.toolCalls());
+    }
+
+    @Test
+    void agentVariableOverridesTheUserFile() throws Exception {
+        fixture.project();
+        fixture.configureUser("ding.agents.claude-code=off");
+
+        fixture.build(Map.of("CLAUDECODE", "1", "MVN_DING_AGENTS_CLAUDE_CODE", "on"), "validate");
+
+        assertTrue(fixture.popups().contains("Build succeeded"), fixture.toolCalls());
+    }
+
+    @Test
+    void commandLineAgentPolicyOverridesTheUserFile() throws Exception {
+        fixture.project();
+        fixture.configureUser("ding.agents.claude-code=on");
+
+        fixture.build(AGENT, "validate", "-Dding.agents.claude-code=off");
+
+        assertEquals("", fixture.toolCalls());
+    }
+
+    @Test
     void failingNotificationToolLeavesTheBuildUntouched() throws Exception {
         fixture.project();
         fixture.breakNotificationTool();

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +26,7 @@ public final class DingConfigLoader {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DingConfigLoader.class);
     private static final String AGENT_PREFIX = "ding.agents.";
+    private static final String AGENT_VARIABLE_PREFIX = "MVN_DING_AGENTS_";
 
     private static final Setting MODE = new Setting("ding.mode", "MVN_DING_MODE");
     private static final Setting SOUND = new Setting("ding.sound", "MVN_DING_SOUND");
@@ -40,27 +42,39 @@ public final class DingConfigLoader {
     private static final Setting COMMAND_ON = new Setting("ding.command.on", "MVN_DING_COMMAND_ON");
     private static final Setting COMMAND_AFTER = new Setting("ding.command.after", "MVN_DING_COMMAND_AFTER");
 
-    private final Properties file;
+    private final Properties projectFile;
+    private final Properties userFile;
     private final Map<String, String> environment;
     private final Properties userProperties;
 
-    private DingConfigLoader(Properties file, Map<String, String> environment, Properties userProperties) {
-        this.file = file;
+    private DingConfigLoader(
+            Properties projectFile, Properties userFile, Map<String, String> environment, Properties userProperties) {
+        this.projectFile = projectFile;
+        this.userFile = userFile;
         this.environment = environment;
         this.userProperties = userProperties;
     }
 
-    public static DingConfig load(Path file, Map<String, String> environment, Properties userProperties) {
-        return new DingConfigLoader(read(file), environment, userProperties).resolve();
+    /**
+     * Resolves each key on its own, from the first source that has a valid value: user properties, environment,
+     * project file, user file, then the defaults. The running agent is needed to find its environment variable.
+     */
+    public static DingConfig load(
+            Path projectFile,
+            Path userFile,
+            Map<String, String> environment,
+            Properties userProperties,
+            Optional<String> agent) {
+        return new DingConfigLoader(read(projectFile), read(userFile), environment, userProperties).resolve(agent);
     }
 
-    private DingConfig resolve() {
+    private DingConfig resolve(Optional<String> agent) {
         DingConfig defaults = DingConfig.defaults();
         return new DingConfig(
                 setting(MODE, value -> parseEnum(DingMode.class, value)).orElse(defaults.mode()),
                 setting(SOUND, DingConfigLoader::parseSwitch).orElse(defaults.sound()),
                 setting(SLOW_BUILD, DingConfigLoader::parseThreshold),
-                agentPolicies(),
+                agentPolicies(agent),
                 setting(DETAIL, value -> parseEnum(DingDetail.class, value)).orElse(defaults.detail()),
                 setting(HISTORY, DingConfigLoader::parseSwitch).orElse(defaults.history()),
                 setting(AGENTS, value -> parseEnum(AgentPolicy.class, value)).orElse(defaults.defaultAgentPolicy()),
@@ -73,7 +87,8 @@ public final class DingConfigLoader {
         return Stream.of(
                         userProperties.getProperty(setting.property()),
                         environment.get(setting.variable()),
-                        file.getProperty(setting.property()))
+                        projectFile.getProperty(setting.property()),
+                        userFile.getProperty(setting.property()))
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
@@ -99,15 +114,31 @@ public final class DingConfigLoader {
         return Optional.of(kinds.stream().flatMap(Optional::stream).collect(Collectors.toSet()));
     }
 
-    private Map<String, AgentPolicy> agentPolicies() {
+    private Map<String, AgentPolicy> agentPolicies(Optional<String> agent) {
         Map<String, AgentPolicy> policies = new HashMap<>();
-        for (String key : file.stringPropertyNames()) {
-            if (key.startsWith(AGENT_PREFIX)) {
-                parse(key, file.getProperty(key).trim(), value -> parseEnum(AgentPolicy.class, value))
-                        .ifPresent(policy -> policies.put(key.substring(AGENT_PREFIX.length()), policy));
-            }
+        for (String name : agentNames(agent)) {
+            setting(agentSetting(name), value -> parseEnum(AgentPolicy.class, value))
+                    .ifPresent(policy -> policies.put(name, policy));
         }
         return policies;
+    }
+
+    private Set<String> agentNames(Optional<String> agent) {
+        Set<String> names = new HashSet<>();
+        agent.ifPresent(names::add);
+        for (Properties source : List.of(userProperties, projectFile, userFile)) {
+            for (String key : source.stringPropertyNames()) {
+                if (key.startsWith(AGENT_PREFIX)) {
+                    names.add(key.substring(AGENT_PREFIX.length()));
+                }
+            }
+        }
+        return names;
+    }
+
+    private static Setting agentSetting(String name) {
+        String suffix = name.toUpperCase(Locale.ROOT).replace('-', '_').replace('.', '_');
+        return new Setting(AGENT_PREFIX + name, AGENT_VARIABLE_PREFIX + suffix);
     }
 
     private static <T> Optional<T> parse(String key, String value, Function<String, Optional<T>> parser) {
