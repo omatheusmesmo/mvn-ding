@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 
@@ -197,6 +198,37 @@ class DingIT {
         assertEquals(0, run.exitCode(), run.output());
         assertEquals(List.of(), run.pluginLines(), run.output());
         assertTrue(fixture.popups().contains("Build succeeded"), fixture.toolCalls());
+    }
+
+    @Test
+    void commandHookReachesThePersonWhereNoPopupCan() throws Exception {
+        fixture.brokenProject();
+        Path record = directory.resolve("hook.env");
+        Path hook = Files.writeString(
+                directory.resolve("hook"),
+                "#!/bin/sh\nenv | grep '^MVN_DING_' > '" + record + ".partial'\n"
+                        + "mv '" + record + ".partial' '" + record + "'\n");
+        Files.setPosixFilePermissions(hook, PosixFilePermissions.fromString("rwxr-xr-x"));
+
+        MavenFixture.Run run = fixture.build(
+                Map.of("CLAUDECODE", "1", "SSH_CONNECTION", "10.0.0.1 1 10.0.0.2 22",
+                        "MVN_DING_COMMAND", "'" + hook + "'"),
+                "compile",
+                "-Dding.long-build-threshold=PT0.001S");
+
+        assertFailedOnTheBrokenSource(run);
+        for (int attempt = 0; attempt < 50 && !Files.exists(record); attempt++) {
+            Thread.sleep(100);
+        }
+        List<String> variables = Files.readAllLines(record);
+        assertTrue(variables.contains("MVN_DING_OUTCOME=failure"), variables.toString());
+        assertTrue(variables.contains("MVN_DING_PROJECT=broken"), variables.toString());
+        assertTrue(variables.contains("MVN_DING_FAILED_MODULES=broken"), variables.toString());
+        assertTrue(variables.contains("MVN_DING_GOALS=compile"), variables.toString());
+        assertTrue(variables.contains("MVN_DING_AGENT=claude-code"), variables.toString());
+        assertTrue(variables.stream().anyMatch(line -> line.startsWith("MVN_DING_BODY=broken: compilation failed")),
+                variables.toString());
+        assertEquals("", fixture.toolCalls());
     }
 
     @Test

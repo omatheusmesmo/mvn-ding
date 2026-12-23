@@ -7,12 +7,15 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -33,6 +36,9 @@ public final class DingConfigLoader {
     private static final Setting PERSONALITY = new Setting("ding.personality", "MVN_DING_PERSONALITY");
     private static final Setting LONG_BUILD =
             new Setting("ding.long-build-threshold", "MVN_DING_LONG_BUILD_THRESHOLD");
+    private static final Setting COMMAND = new Setting("ding.command", "MVN_DING_COMMAND");
+    private static final Setting COMMAND_ON = new Setting("ding.command.on", "MVN_DING_COMMAND_ON");
+    private static final Setting COMMAND_AFTER = new Setting("ding.command.after", "MVN_DING_COMMAND_AFTER");
 
     private final Properties file;
     private final Map<String, String> environment;
@@ -59,7 +65,8 @@ public final class DingConfigLoader {
                 setting(HISTORY, DingConfigLoader::parseSwitch).orElse(defaults.history()),
                 setting(AGENTS, value -> parseEnum(AgentPolicy.class, value)).orElse(defaults.defaultAgentPolicy()),
                 setting(PERSONALITY, Optional::of).orElse(defaults.personality()),
-                setting(LONG_BUILD, DingConfigLoader::parseThreshold).orElse(defaults.longBuildThreshold()));
+                setting(LONG_BUILD, DingConfigLoader::parseThreshold).orElse(defaults.longBuildThreshold()),
+                commandHook(defaults.commandHook()));
     }
 
     private <T> Optional<T> setting(Setting setting, Function<String, Optional<T>> parser) {
@@ -73,6 +80,23 @@ public final class DingConfigLoader {
                 .map(value -> parse(setting.property(), value, parser))
                 .flatMap(Optional::stream)
                 .findFirst();
+    }
+
+    private CommandHookNotifier.Settings commandHook(CommandHookNotifier.Settings defaults) {
+        return new CommandHookNotifier.Settings(
+                setting(COMMAND, Optional::of),
+                setting(COMMAND_ON, DingConfigLoader::parseKinds).orElse(defaults.on()),
+                setting(COMMAND_AFTER, DingConfigLoader::parseThreshold));
+    }
+
+    private static Optional<Set<NotificationKind>> parseKinds(String value) {
+        List<Optional<NotificationKind>> kinds = Stream.of(value.split(","))
+                .map(name -> parseEnum(NotificationKind.class, name.trim()))
+                .toList();
+        if (kinds.isEmpty() || kinds.contains(Optional.<NotificationKind>empty())) {
+            return Optional.empty();
+        }
+        return Optional.of(kinds.stream().flatMap(Optional::stream).collect(Collectors.toSet()));
     }
 
     private Map<String, AgentPolicy> agentPolicies() {

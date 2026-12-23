@@ -30,7 +30,8 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, soundSetting, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.OFF),
-                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF, "classic", Duration.ofMinutes(1));
+                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF, "classic", Duration.ofMinutes(1),
+                CommandHookNotifier.Settings.NONE);
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));
@@ -56,7 +57,8 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, true, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.DESKTOP_OFF),
-                DingDetail.FULL, true, defaultPolicy, "classic", Duration.ofMinutes(1));
+                DingDetail.FULL, true, defaultPolicy, "classic", Duration.ofMinutes(1),
+                CommandHookNotifier.Settings.NONE);
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));
@@ -82,7 +84,8 @@ class DeliveryPlanTest {
             boolean desktop, boolean line) {
         DingConfig config = new DingConfig(
                 mode, true, Optional.empty(), Map.of(), DingDetail.FULL, true, policy, "classic",
-                Duration.ofMinutes(1));
+                Duration.ofMinutes(1),
+                CommandHookNotifier.Settings.NONE);
         BuildSummary summary = new BuildSummary(
                 "shop", outcome, Duration.ofSeconds(seconds), Optional.empty(), 1, 1,
                 outcome == Outcome.FAILURE ? 1 : 0, 0, List.of(), Optional.empty(), List.of(), List.of());

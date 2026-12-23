@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -237,6 +238,47 @@ class DingConfigLoaderTest {
 
         assertEquals(AgentPolicy.LONG_BUILDS, config.policyFor("codex"));
         assertEquals(AgentPolicy.DESKTOP_OFF, config.policyFor("claude-code"));
+    }
+
+    @Test
+    void commandHookSettingsAreReadFromEverySource() throws IOException {
+        DingConfig file = load(
+                "ding.command=from-file\nding.command.on=failure, slow\nding.command.after=PT2M",
+                Map.of(),
+                new Properties());
+        DingConfig environment = load(
+                "ding.command=from-file",
+                Map.of(
+                        "MVN_DING_COMMAND", "from-environment",
+                        "MVN_DING_COMMAND_ON", "success",
+                        "MVN_DING_COMMAND_AFTER", "PT3M"),
+                new Properties());
+        DingConfig commandLine = load(
+                "ding.command=from-file",
+                Map.of("MVN_DING_COMMAND", "from-environment"),
+                properties("ding.command", "from-command-line"));
+
+        assertEquals(
+                new CommandHookNotifier.Settings(
+                        Optional.of("from-file"),
+                        Set.of(NotificationKind.FAILURE, NotificationKind.SLOW),
+                        Optional.of(Duration.ofMinutes(2))),
+                file.commandHook());
+        assertEquals(
+                new CommandHookNotifier.Settings(
+                        Optional.of("from-environment"),
+                        Set.of(NotificationKind.SUCCESS),
+                        Optional.of(Duration.ofMinutes(3))),
+                environment.commandHook());
+        assertEquals(Optional.of("from-command-line"), commandLine.commandHook().command());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"falure", "success;failure", ",", "failure,,slow"})
+    void unusableCommandOutcomesKeepAllThree(String value) throws IOException {
+        DingConfig config = load("ding.command.on=" + value, Map.of(), new Properties());
+
+        assertEquals(Set.of(NotificationKind.values()), config.commandHook().on());
     }
 
     @Test

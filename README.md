@@ -78,6 +78,9 @@ ding.agents.codex=desktop-off
 | `ding.sound` | `on`, `off` | `on` | `MVN_DING_SOUND` |
 | `ding.slow-build-threshold` | Positive ISO-8601 duration, such as `PT2M` | Disabled | `MVN_DING_SLOW_BUILD_THRESHOLD` |
 | `ding.long-build-threshold` | Positive ISO-8601 duration, such as `PT5M` | `PT1M` | `MVN_DING_LONG_BUILD_THRESHOLD` |
+| `ding.command` | A command line, see [Command hook](#command-hook) | None | `MVN_DING_COMMAND` |
+| `ding.command.on` | Comma-separated `success`, `failure`, `slow` | All three | `MVN_DING_COMMAND_ON` |
+| `ding.command.after` | Positive ISO-8601 duration | None | `MVN_DING_COMMAND_AFTER` |
 | `ding.detail` | `short`, `full` | `full` | `MVN_DING_DETAIL` |
 | `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
 | `ding.personality` | `classic`, `minimal`, `friendly`, `dry`, `hype`, or the path of a pack file | `classic` | `MVN_DING_PERSONALITY` |
@@ -150,7 +153,7 @@ The title and body are the same across platforms. The desktop decides the popup'
 
 The trend compares runs of the same goals and profiles and needs at least five earlier ones. It is shown for successful builds only: `first green build after N failures` when two or more failures just ended, otherwise `N% faster than usual` or `N% slower than usual` when the duration differs from the median of earlier successful runs with the same module count by at least 15% and one second.
 
-For this, the last 20 runs of each project are kept in `~/.cache/mvn-ding/history` (or under `$XDG_CACHE_HOME`), in a file named after a hash of the project root. It holds outcomes, durations, module counts and a hash of the goals and profiles, and nothing leaves the machine. It is written only when a desktop notification is being delivered. `ding.history=off` turns it off; deleting the directory resets it.
+For this, the last 20 runs of each project are kept in `~/.cache/mvn-ding/history` (or under `$XDG_CACHE_HOME`), in a file named after a hash of the project root. It holds outcomes, durations, module counts and a hash of the goals and profiles, and nothing leaves the machine. It is written only when a desktop notification or the command hook is being delivered. `ding.history=off` turns it off; deleting the directory resets it.
 
 On Linux, the icon is selected from the desktop theme when available, with a bundled icon fallback. macOS does not allow the extension to set a notification icon. Windows uses the application's toast presentation. Native rendering varies with the desktop theme and notification settings.
 
@@ -228,7 +231,7 @@ The popup names only the slowest module and the slowest goal.
 
 ## Behavior and limitations
 
-- Build events are summarized in memory. The extension does not make network requests itself; Maven may access repositories to resolve extensions and ordinary project dependencies.
+- Build events are summarized in memory. The extension does not make network requests itself, although a program you configure as the [command hook](#command-hook) may; Maven may access repositories to resolve extensions and ordinary project dependencies.
 - CI measures Maven 3.10 extension loading at about 130 to 190 ms median through `.mvn/extensions.xml` and about 12 ms through `lib/ext`. Shared runner variance is high.
 - On macOS, notifications cannot set an icon. Linux icon detection checks common theme locations. Windows toast delivery is launched without waiting; macOS and Windows are covered by fake-runner tests, while end-to-end notification tests run on Linux.
 - `-q` hides the terminal line.
@@ -248,6 +251,60 @@ Before notifying, mvn-ding looks at the environment variables of the Maven proce
 | Headless Linux | None of `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS` set | Skipped | Still skipped: there is no desktop to reach |
 
 The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on` or `.mvn/ding.properties`. Enabling agents with `ding.agents=on` or `ding.agents.<name>=on` does not override these rules; only `ding.mode=on` does, as in the table. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
+
+## Command hook
+
+A desktop popup only reaches someone sitting at the machine that ran Maven. `ding.command` names a program to run when the build ends, and that program decides where the message goes: a push service, a chat, anything.
+
+```sh
+export MVN_DING_COMMAND="$HOME/bin/build-notify"
+export MVN_DING_COMMAND_AFTER=PT2M
+```
+
+For example, `~/bin/build-notify`, made executable, posts the title and body to a push service. Replace the URL with your own topic:
+
+```sh
+#!/bin/sh
+curl --silent --max-time 10 \
+  --data-urlencode "title=$MVN_DING_TITLE" \
+  --data-urlencode "message=$MVN_DING_BODY" \
+  https://push.example.com/your-topic
+```
+
+The command runs whenever a desktop notification would be due under `ding.mode` and the agent policy, so by default a detected agent triggers it only for long builds. `ding.command.on` and `ding.command.after` narrow that further. Unlike the popup, it also runs in SSH, headless and cloud sessions. It does not run when `CI=true` unless `ding.mode=on`.
+
+mvn-ding starts the program and does not wait for it, so the hook cannot delay or fail the build. It does not stop it either: give your program its own time limit, such as `--max-time` above. Its output is discarded, and `mvn -X` shows why a command could not be started.
+
+### How the command line is read
+
+No shell is involved. Whitespace separates arguments; single and double quotes group text; inside double quotes `\"` is a double quote and `\\` a backslash, and any other backslash is kept as it is. Nothing is expanded: no `~`, variables, pipes or redirections. Use `sh -c '...'` if you want a shell. A line with an unclosed quote runs nothing: the `ding.command` from the highest-precedence source still wins, and mvn-ding does not fall back to a lower one such as the project file. Prefer an absolute program path. In `.mvn/ding.properties` the usual properties file rules apply first, so write each backslash twice there.
+
+### Variables given to the command
+
+Build data is passed only through these environment variables, never on the command line. Each value is one line of at most 200 characters, without control characters or terminal escape sequences, and with double quotes turned into single ones. A variable is empty when there is nothing to say. Treat the values as data from the build: quote them, and never evaluate them.
+
+| Variable | Value |
+| --- | --- |
+| `MVN_DING_OUTCOME` | `success`, `failure` or `slow` (a successful build over `ding.slow-build-threshold`) |
+| `MVN_DING_PROJECT` | Project name |
+| `MVN_DING_TITLE` | Title of the desktop notification |
+| `MVN_DING_BODY` | Body of the desktop notification, its lines joined with ` \| ` |
+| `MVN_DING_DURATION_SECONDS` | Whole seconds |
+| `MVN_DING_MODULES_BUILT` | Number of modules built |
+| `MVN_DING_MODULES_FAILED` | Number of modules that failed |
+| `MVN_DING_MODULES_SKIPPED` | Number of modules skipped |
+| `MVN_DING_FAILED_MODULES` | Names of the failed modules, comma separated, up to 20 and 200 characters |
+| `MVN_DING_CAUSE` | First line of the failure message |
+| `MVN_DING_GOALS` | Requested goals and phases |
+| `MVN_DING_AGENT` | Detected agent |
+| `MVN_DING_CHECKOUT` | Branch, commit or directory label, as in the title |
+| `MVN_DING_PROJECT_DIR` | Project root; empty rather than altered if it is too long or has characters that would be removed |
+
+`MVN_DING_AGENT` is also the variable that overrides agent detection, so a Maven build started by your command treats that agent as the one running it.
+
+### Trust
+
+A repository can ship `.mvn/ding.properties`, so a `ding.command` there runs a command chosen by the repository when you build it, with your permissions and environment. Building a Maven project already runs code chosen by the repository (its plugins), so this is not a new class of risk, but check that file before building code you do not trust. Set your own hook through `MVN_DING_COMMAND`: it takes precedence over the project file.
 
 ## Using mvn-ding with output-rewriting extensions
 

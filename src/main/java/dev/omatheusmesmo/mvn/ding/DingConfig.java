@@ -13,7 +13,8 @@ public record DingConfig(
         boolean history,
         AgentPolicy defaultAgentPolicy,
         String personality,
-        Duration longBuildThreshold) {
+        Duration longBuildThreshold,
+        CommandHookNotifier.Settings commandHook) {
 
     public DingConfig {
         agentPolicies = Map.copyOf(agentPolicies);
@@ -21,7 +22,8 @@ public record DingConfig(
 
     public static DingConfig defaults() {
         return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true,
-                AgentPolicy.LONG_BUILDS, Personality.CLASSIC, Duration.ofMinutes(1));
+                AgentPolicy.LONG_BUILDS, Personality.CLASSIC, Duration.ofMinutes(1),
+                CommandHookNotifier.Settings.NONE);
     }
 
     public AgentPolicy policyFor(String agent) {
