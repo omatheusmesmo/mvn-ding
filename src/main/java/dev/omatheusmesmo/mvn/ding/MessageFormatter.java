@@ -13,6 +13,8 @@ public final class MessageFormatter {
 
     static final String PREFIX = "[mvn-ding] ";
     private static final int LISTED_FAILURES = 3;
+    static final int BODY_LINES = 3;
+    static final int LINE_WIDTH = 60;
 
     private final boolean decorated;
 
@@ -31,7 +33,38 @@ public final class MessageFormatter {
 
     public Notification notification(BuildSummary summary) {
         NotificationKind kind = summary.kind();
-        return new Notification(kind, title(summary.project(), kind), body(summary, kind));
+        return new Notification(kind, title(summary.project(), kind), body(summary, kind, moduleCount(summary)));
+    }
+
+    /**
+     * The full notification. Modules are counted by outcome, and the facts follow in the order trend, command, agent
+     * while the body stays within {@link #BODY_LINES} lines of {@link #LINE_WIDTH} characters; the first fact that
+     * does not fit is dropped together with all the less important ones. Failed modules are never dropped for a fact.
+     */
+    Notification notification(BuildSummary summary, RunFacts facts) {
+        NotificationKind kind = summary.kind();
+        String body = body(summary, kind, moduleOutcome(summary));
+        return new Notification(kind, title(summary.project(), kind), withFacts(body, facts.byPriority()));
+    }
+
+    private String withFacts(String body, List<String> facts) {
+        List<String> lines = new ArrayList<>(List.of(body.split("\n")));
+        int occupied = lines.stream()
+                .mapToInt(line -> (line.length() + LINE_WIDTH - 1) / LINE_WIDTH)
+                .sum();
+        int own = 0;
+        for (String fact : facts) {
+            String joined = own > 0 ? join(List.of(lines.get(lines.size() - 1), fact)) : "";
+            if (own > 0 && joined.length() <= LINE_WIDTH) {
+                lines.set(lines.size() - 1, joined);
+            } else if (occupied + own < BODY_LINES && fact.length() <= LINE_WIDTH) {
+                lines.add(fact);
+                own++;
+            } else {
+                break;
+            }
+        }
+        return String.join("\n", lines);
     }
 
     /**
@@ -114,13 +147,13 @@ public final class MessageFormatter {
         } + title;
     }
 
-    private String body(BuildSummary summary, NotificationKind kind) {
+    private String body(BuildSummary summary, NotificationKind kind, Optional<String> modules) {
         if (kind == NotificationKind.FAILURE) {
-            return failureBody(summary);
+            return failureBody(summary, modules);
         }
         List<String> parts = new ArrayList<>();
         parts.add(kind == NotificationKind.SLOW ? timeAgainstLimit(summary) : duration(summary.duration()));
-        moduleCount(summary).ifPresent(parts::add);
+        modules.ifPresent(parts::add);
         slowest(summary, kind).ifPresent(parts::add);
         return join(parts);
     }
@@ -144,7 +177,7 @@ public final class MessageFormatter {
         return name + " (" + duration(duration) + ")";
     }
 
-    private String failureBody(BuildSummary summary) {
+    private String failureBody(BuildSummary summary, Optional<String> modules) {
         List<String> lines = new ArrayList<>();
         summary.failures().stream()
                 .limit(LISTED_FAILURES)
@@ -155,7 +188,7 @@ public final class MessageFormatter {
         }
         List<String> context = new ArrayList<>();
         context.add("after " + duration(summary.duration()));
-        moduleCount(summary).ifPresent(context::add);
+        modules.ifPresent(context::add);
         lines.add(join(context));
         return String.join("\n", lines);
     }
@@ -184,6 +217,21 @@ public final class MessageFormatter {
         return Optional.of(summary.reactorSize())
                 .filter(count -> count > 1)
                 .map(count -> count + " modules" + skipped);
+    }
+
+    private static Optional<String> moduleOutcome(BuildSummary summary) {
+        if (summary.reactorSize() <= 1) {
+            return Optional.empty();
+        }
+        List<String> counts = new ArrayList<>();
+        counts.add(summary.builtModuleCount() + " built");
+        if (summary.failedModuleCount() > 0) {
+            counts.add(summary.failedModuleCount() + " failed");
+        }
+        if (summary.skippedModuleCount() > 0) {
+            counts.add(summary.skippedModuleCount() + " skipped");
+        }
+        return Optional.of(String.join(", ", counts));
     }
 
     private static String timeAgainstLimit(BuildSummary summary) {

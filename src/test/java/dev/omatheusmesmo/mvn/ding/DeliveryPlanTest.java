@@ -26,7 +26,8 @@ class DeliveryPlanTest {
             DingMode mode, String agent, boolean soundSetting,
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
-                mode, soundSetting, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.OFF));
+                mode, soundSetting, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.OFF),
+                DingDetail.FULL, true);
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));

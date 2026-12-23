@@ -27,6 +27,8 @@ public final class DingConfigLoader {
     private static final Setting SOUND = new Setting("ding.sound", "MVN_DING_SOUND");
     private static final Setting SLOW_BUILD =
             new Setting("ding.slow-build-threshold", "MVN_DING_SLOW_BUILD_THRESHOLD");
+    private static final Setting DETAIL = new Setting("ding.detail", "MVN_DING_DETAIL");
+    private static final Setting HISTORY = new Setting("ding.history", "MVN_DING_HISTORY");
 
     private final Properties file;
     private final Map<String, String> environment;
@@ -48,7 +50,9 @@ public final class DingConfigLoader {
                 setting(MODE, value -> parseEnum(DingMode.class, value)).orElse(defaults.mode()),
                 setting(SOUND, DingConfigLoader::parseSwitch).orElse(defaults.sound()),
                 setting(SLOW_BUILD, DingConfigLoader::parseThreshold),
-                agentPolicies());
+                agentPolicies(),
+                setting(DETAIL, value -> parseEnum(DingDetail.class, value)).orElse(defaults.detail()),
+                setting(HISTORY, DingConfigLoader::parseSwitch).orElse(defaults.history()));
     }
 
     private <T> Optional<T> setting(Setting setting, Function<String, Optional<T>> parser) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +100,7 @@ class DingIT {
         }
         assertEquals(1, run.pluginLines().size(), run.output());
         assertTrue(fixture.popups().contains("broken: compilation failed (compiler:compile)"), fixture.toolCalls());
-        assertTrue(fixture.popups().contains("5 modules"), fixture.toolCalls());
+        assertTrue(fixture.popups().contains("4 built, 1 failed"), fixture.toolCalls());
         assertTrue(run.pluginLines().get(0).contains("; resume: -rf :broken; cause: \""), run.output());
     }
 
@@ -206,6 +207,17 @@ class DingIT {
         assertEquals(1, run.pluginLines().size(), run.output());
         assertTrue(fixture.popups().contains("Slow build"), fixture.toolCalls());
         assertTrue(!fixture.toolCalls().contains("canberra-gtk-play"), fixture.toolCalls());
+    }
+
+    @Test
+    void notificationSaysWhatRanAndWhoStartedItAndKeepsHistory() throws Exception {
+        fixture.project();
+
+        fixture.build(Map.of("CLAUDECODE", "1", "MVN_DING_MODE", "on"), "validate");
+
+        assertTrue(fixture.popups().contains("validate"), fixture.toolCalls());
+        assertTrue(fixture.popups().contains("started by claude-code"), fixture.toolCalls());
+        assertTrue(Files.isDirectory(directory.resolve("cache/mvn-ding/history")), fixture.toolCalls());
     }
 
     @Test

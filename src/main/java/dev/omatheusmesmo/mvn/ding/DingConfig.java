@@ -8,14 +8,16 @@ public record DingConfig(
         DingMode mode,
         boolean sound,
         Optional<Duration> slowBuildThreshold,
-        Map<String, AgentPolicy> agentPolicies) {
+        Map<String, AgentPolicy> agentPolicies,
+        DingDetail detail,
+        boolean history) {
 
     public DingConfig {
         agentPolicies = Map.copyOf(agentPolicies);
     }
 
     public static DingConfig defaults() {
-        return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of());
+        return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true);
     }
 
     public AgentPolicy policyFor(String agent) {

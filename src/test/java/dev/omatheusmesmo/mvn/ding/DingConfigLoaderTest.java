@@ -74,6 +74,22 @@ class DingConfigLoaderTest {
     }
 
     @Test
+    void detailAndHistoryAreReadFromEverySource() throws IOException {
+        DingConfig file = load("ding.detail=short\nding.history=off", Map.of(), new Properties());
+        DingConfig environment = load(
+                "ding.detail=short", Map.of("MVN_DING_DETAIL", "full", "MVN_DING_HISTORY", "off"), new Properties());
+        DingConfig commandLine = load(
+                "", Map.of("MVN_DING_DETAIL", "full"), properties("ding.detail", "short"));
+
+        assertEquals(DingDetail.SHORT, file.detail());
+        assertFalse(file.history());
+        assertEquals(DingDetail.FULL, environment.detail());
+        assertFalse(environment.history());
+        assertEquals(DingDetail.SHORT, commandLine.detail());
+        assertTrue(commandLine.history());
+    }
+
+    @Test
     void soundIsOnByDefaultAndFollowsPrecedence() throws IOException {
         assertTrue(load("", Map.of(), new Properties()).sound());
         assertFalse(load("ding.sound=off", Map.of(), new Properties()).sound());

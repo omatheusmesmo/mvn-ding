@@ -63,13 +63,15 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         EventAggregator aggregator =
                 new EventAggregator(System::nanoTime, config.slowBuildThreshold(), directoryName(request));
         boolean forced = config.mode() == DingMode.ON;
+        RunReport report = new RunReport(
+                config, rootDirectory(request), request.getGoals(), request.getActiveProfiles(), agent);
         listener = new BuildEventListener(
-                request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced));
+                request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced, report));
         request.setExecutionListener(listener);
         LOGGER.debug("mvn-ding ready in {} microseconds", (System.nanoTime() - started) / 1000);
     }
 
-    private static void publish(BuildSummary summary, DeliveryPlan plan, boolean forced) {
+    private static void publish(BuildSummary summary, DeliveryPlan plan, boolean forced, RunReport report) {
         String operatingSystem = System.getProperty("os.name");
         MessageFormatter formatter =
                 MessageFormatter.forSystem(operatingSystem, System.getProperty("sun.jnu.encoding"));
@@ -84,7 +86,13 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
                     System.getenv(),
                     System.getProperty("user.home"),
                     forced);
-            new NotificationDispatcher(DELIVERY_DEADLINE).dispatch(channels, formatter.notification(summary));
+            if (!channels.isEmpty()) {
+                new NotificationDispatcher(DELIVERY_DEADLINE)
+                        .dispatch(
+                                channels,
+                                report.notification(
+                                        formatter, summary, System.getenv(), System.getProperty("user.home")));
+            }
         }
     }
 
@@ -94,9 +102,13 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
     }
 
     private static Path configurationFile(MavenExecutionRequest request) {
-        File root = Objects.requireNonNullElseGet(
-                request.getMultiModuleProjectDirectory(), () -> new File(request.getBaseDirectory()));
-        return root.toPath().resolve(CONFIGURATION_FILE);
+        return rootDirectory(request).resolve(CONFIGURATION_FILE);
+    }
+
+    private static Path rootDirectory(MavenExecutionRequest request) {
+        return Objects.requireNonNullElseGet(
+                        request.getMultiModuleProjectDirectory(), () -> new File(request.getBaseDirectory()))
+                .toPath();
     }
 
     private static void safely(Runnable step) {
