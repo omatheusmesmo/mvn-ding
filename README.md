@@ -144,6 +144,16 @@ The cause is quoted from the build, not written by mvn-ding. It is limited to on
 - mvnd 1.0.3 works when the extension is declared in the project's `.mvn/extensions.xml`: builds do not share state and each build sees the environment of the client that started it. mvnd 1.0.3 embeds Maven 3.9.11, which does not read `~/.m2/extensions.xml`, so the per-user install has no effect there. Popup symbols follow the locale the daemon was started with. See [the mvnd spike](docs/mvnd-compat-spike.md).
 - A runtime too old for the extension's Java baseline may load Maven without loading the extension, with no explicit warning.
 
+## Using mvn-ding with output-rewriting extensions
+
+Extensions such as [Muninn](https://github.com/maveniverse/muninn) and [Maven Silent Extension](https://mse.jerrinot.info/) reshape Maven's console output for agents. mvn-ding works next to them in either declaration order and needs no extra setting:
+
+- With Maven Silent Extension, the mvn-ding line stays on the console.
+- With Muninn capturing on Maven 3, the mvn-ding line goes to `target/muninn-output/build.log` instead of the console, and counts as one logged warning in Muninn's report. The agent already gets the failure from that report.
+- Desktop notifications are not affected. With the default agent policy a detected agent gets no popup, so set `ding.agents.<name>=on` if you want to be told when such a build ends.
+
+See [the coexistence spike](docs/output-extension-coexistence-spike.md) for the tested versions.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
