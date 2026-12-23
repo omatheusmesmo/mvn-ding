@@ -92,6 +92,7 @@ The recognized agents and their markers are:
 | `gemini-cli` | `GEMINI_CLI` |
 | `copilot-cli` | `COPILOT_CLI` |
 | `goose` | `GOOSE_TERMINAL` |
+| `junie` | `JUNIE_SHIM_PATH` |
 
 The agent is decided by the first of these that applies:
 
