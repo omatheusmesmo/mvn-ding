@@ -93,6 +93,7 @@ The recognized agents and their markers are:
 | `copilot-cli` | `COPILOT_CLI` |
 | `goose` | `GOOSE_TERMINAL` |
 | `junie` | `JUNIE_SHIM_PATH` |
+| `antigravity` | `ANTIGRAVITY_AGENT` |
 
 The agent is decided by the first of these that applies:
 
