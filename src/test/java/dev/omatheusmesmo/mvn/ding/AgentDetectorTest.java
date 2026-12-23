@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.mvn.ding;
 
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AIDER;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
@@ -30,9 +31,11 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.WARP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WINDSURF;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -413,6 +416,35 @@ class AgentDetectorTest {
             assertEquals(agent.name(), AgentDetector.detect(Map.of("AGENT", agent.name())).orElseThrow());
             assertTrue(agent.supersedes().stream().allMatch(AgentRegistry::isRegistered), agent.name());
         }
+    }
+
+    @Test
+    void ancestryFillsInWhenNothingElseDecides() {
+        Map<String, String> environment = Map.of("AGENT", "1", "PATH", "/usr/bin");
+
+        assertEquals(
+                AIDER, AgentDetector.detect(environment, null, () -> Optional.of(AIDER)).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "AI_AGENT, codex, codex",
+            "CLAUDECODE, 1, claude-code",
+            "AGENT, goose, goose",
+            "AI_AGENT, something-else, unknown",
+            "MVN_DING_AGENT, cursor, cursor"
+    })
+    void ancestryIsNotAskedWhenTheEnvironmentDecides(String variable, String value, String expected) {
+        Optional<String> agent = AgentDetector.detect(Map.of(variable, value), null, () -> fail("walked"));
+
+        assertEquals(expected, agent.orElseThrow());
+    }
+
+    @Test
+    void noneSkipsTheAncestry() {
+        assertTrue(AgentDetector.detect(Map.of(), "none", () -> fail("walked")).isEmpty());
+        assertTrue(AgentDetector.detect(Map.of("MVN_DING_AGENT", "none"), null, () -> fail("walked"))
+                .isEmpty());
     }
 
     @Test
