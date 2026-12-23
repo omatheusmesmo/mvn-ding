@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
@@ -382,6 +383,23 @@ class DesktopNotifiersTest {
             assertTrue(builder.start().waitFor(5, TimeUnit.SECONDS), command.toString());
         }
         return Files.readAllLines(directory.resolve("calls.log"));
+    }
+
+    @Test
+    void linuxAsksTheDaemonToReplaceThePreviousNotificationOfTheSameCheckout() {
+        RecordingRunner runner = new RecordingRunner(CommandResult.SUCCEEDED);
+        Notification keyed =
+                new Notification(NotificationKind.SUCCESS, "shop (main)", "1.0s", Optional.of("mvn-ding-1a2b"));
+
+        linux(runner, false).send(keyed);
+        linux(runner, false).send(SUCCESS);
+
+        List<String> replacing = runner.ran.get(0);
+        int hint = replacing.indexOf("--hint=string:x-canonical-private-synchronous:mvn-ding-1a2b");
+        assertTrue(hint > 0 && hint < replacing.indexOf("--"), replacing.toString());
+        assertTrue(replacing.contains("--hint=boolean:suppress-sound:true"), replacing.toString());
+        assertEquals(List.of("--", "shop (main)", "1.0s"), replacing.subList(replacing.size() - 3, replacing.size()));
+        assertTrue(runner.ran.get(1).stream().noneMatch(argument -> argument.contains("synchronous")));
     }
 
     private LinuxNotifier linux(CommandRunner runner, boolean sound) {

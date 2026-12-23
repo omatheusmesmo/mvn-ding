@@ -63,8 +63,9 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         EventAggregator aggregator =
                 new EventAggregator(System::nanoTime, config.slowBuildThreshold(), directoryName(request));
         boolean forced = config.mode() == DingMode.ON;
+        Path root = rootDirectory(request);
         RunReport report = new RunReport(
-                config, rootDirectory(request), request.getGoals(), request.getActiveProfiles(), agent);
+                config, root, request.getGoals(), request.getActiveProfiles(), agent, CheckoutIdentity.read(root));
         listener = new BuildEventListener(
                 request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced, report));
         request.setExecutionListener(listener);

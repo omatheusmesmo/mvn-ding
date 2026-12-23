@@ -9,7 +9,12 @@ import java.util.stream.Collectors;
 
 /** What is known about a run before it ends. Composing the notification is the only time the history is touched. */
 record RunReport(
-        DingConfig config, Path projectRoot, List<String> goals, List<String> profiles, Optional<String> agent) {
+        DingConfig config,
+        Path projectRoot,
+        List<String> goals,
+        List<String> profiles,
+        Optional<String> agent,
+        CheckoutIdentity checkout) {
 
     static final int MAX_COMMAND_LENGTH = 40;
 
@@ -26,10 +31,11 @@ record RunReport(
                 ? new RunHistory(BundledAssets.cacheDirectory(environment, userHome), projectRoot)
                         .record(summary, signature())
                 : Optional.empty();
+        MessageFormatter identified = formatter.forCheckout(checkout);
         if (config.detail() == DingDetail.SHORT) {
-            return formatter.notification(summary);
+            return identified.notification(summary);
         }
-        return formatter.notification(
+        return identified.notification(
                 summary, new RunFacts(command(), agent.filter(name -> !AgentDetector.UNKNOWN.equals(name)), trend));
     }
 

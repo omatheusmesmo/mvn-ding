@@ -50,7 +50,21 @@ class DingIT {
 
         fixture.build(Map.of("LANG", "C.UTF-8"), "validate");
 
-        assertTrue(fixture.popups().contains("\u2705 sample \u00B7 Build succeeded"), fixture.toolCalls());
+        assertTrue(fixture.popups().contains("\u2705 sample (project) \u00B7 Build succeeded"), fixture.toolCalls());
+    }
+
+    @Test
+    void popupNamesTheBranchAndReplacesTheCheckoutsPreviousOne() throws Exception {
+        fixture.project();
+        Path head = directory.resolve("project/.git/HEAD");
+        Files.createDirectories(head.getParent());
+        Files.writeString(head, "ref: refs/heads/feat/login\n");
+
+        fixture.build(Map.of("LANG", "C.UTF-8"), "validate");
+
+        assertTrue(fixture.popups().contains("sample (feat/login) \u00B7 Build succeeded"), fixture.toolCalls());
+        assertTrue(fixture.popups().contains("--hint=string:x-canonical-private-synchronous:mvn-ding-"),
+                fixture.toolCalls());
     }
 
     @Test
@@ -59,7 +73,7 @@ class DingIT {
 
         fixture.build(Map.of("LANG", "C", "LC_ALL", "C"), "validate");
 
-        assertTrue(fixture.popups().contains("sample - Build succeeded"), fixture.toolCalls());
+        assertTrue(fixture.popups().contains("sample (project) - Build succeeded"), fixture.toolCalls());
     }
 
     @Test

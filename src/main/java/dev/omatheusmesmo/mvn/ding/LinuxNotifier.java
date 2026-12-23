@@ -2,6 +2,7 @@ package dev.omatheusmesmo.mvn.ding;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,8 @@ public final class LinuxNotifier implements Notifier {
             "--method", "org.freedesktop.Notifications.GetCapabilities");
     private static final String THEME_PLAYERS = "canberra-gtk-play -i \"$1\" || pw-play \"$2\" || paplay \"$2\"";
     private static final String BUNDLED_PLAYERS = "pw-play \"$1\" || paplay \"$1\" || aplay -q \"$1\"";
+
+    private static final String REPLACE_HINT = "string:x-canonical-private-synchronous:";
 
     private final CommandRunner runner;
     private final boolean sound;
@@ -114,15 +117,15 @@ public final class LinuxNotifier implements Notifier {
 
     private List<String> popup(Notification notification, String hint) {
         boolean failure = notification.kind() == NotificationKind.FAILURE;
-        return List.of(
+        List<String> command = new ArrayList<>(List.of(
                 "notify-send",
                 "--app-name=Maven",
                 "--urgency=" + (failure ? "critical" : "normal"),
                 "--icon=" + icon(notification.kind()),
-                "--hint=" + hint,
-                "--",
-                notification.title(),
-                escapeMarkup(notification.body()));
+                "--hint=" + hint));
+        notification.replaceKey().ifPresent(key -> command.add("--hint=" + REPLACE_HINT + key));
+        command.addAll(List.of("--", notification.title(), escapeMarkup(notification.body())));
+        return command;
     }
 
     private static String escapeMarkup(String text) {
