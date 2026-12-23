@@ -1,9 +1,8 @@
 package dev.omatheusmesmo.mvn.ding;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,7 +15,8 @@ import java.util.function.LongSupplier;
 public final class EventAggregator {
 
     static final int MAX_FAILURES = 20;
-    static final int MAX_RECENT_MOJOS = 50;
+    static final int LISTED_SLOWEST = 3;
+    static final int MAX_GOALS = 200;
 
     private final LongSupplier nanoTime;
     private final Optional<Duration> slowThreshold;
@@ -28,13 +28,13 @@ public final class EventAggregator {
     private final Set<String> failedModules = new HashSet<>();
     private final Set<String> skippedModules = new HashSet<>();
     private final List<ModuleFailure> failures = new ArrayList<>();
-    private final Deque<MojoRecord> recentMojos = new ArrayDeque<>();
+    private final Map<String, Long> runningMojos = new HashMap<>();
+    private final Map<String, Duration> goalTotals = new HashMap<>();
+    private final List<ModuleTiming> slowestModules = new ArrayList<>();
 
     private String project;
-    private ModuleTiming slowestModule;
     private Optional<String> firstFailureCause = Optional.empty();
     private int reactorSize;
-    private long mojoCount;
 
     public EventAggregator(LongSupplier nanoTime, Optional<Duration> slowThreshold, String project) {
         this.project = project;
@@ -80,13 +80,14 @@ public final class EventAggregator {
         skippedModules.add(key);
     }
 
+    /** The execution must identify one mojo run, so that runs in parallel modules do not share a start time. */
+    public synchronized void mojoStarted(String execution) {
+        runningMojos.put(execution, nanoTime.getAsLong());
+    }
+
     public synchronized void mojoFinished(
-            String key, String name, String goal, boolean test, boolean failed, Optional<String> cause) {
-        mojoCount++;
-        if (recentMojos.size() == MAX_RECENT_MOJOS) {
-            recentMojos.removeFirst();
-        }
-        recentMojos.addLast(new MojoRecord(name, goal, failed));
+            String key, String execution, String goal, boolean test, boolean failed, Optional<String> cause) {
+        timeGoal(execution, goal);
         if (failed) {
             failedGoals.put(key, new FailedGoal(goal, test, cause));
         }
@@ -109,9 +110,8 @@ public final class EventAggregator {
                 skippedCount(size),
                 failures,
                 failed > 0 ? firstFailureCause : sessionCause,
-                Optional.ofNullable(slowestModule),
-                mojoCount,
-                List.copyOf(recentMojos));
+                slowestModules,
+                slowestGoals());
     }
 
     /** A halted reactor stops without a skip event for the remaining modules, so those are counted by difference. */
@@ -128,10 +128,28 @@ public final class EventAggregator {
         if (started == null) {
             return;
         }
-        Duration duration = elapsedSince(started);
-        if (slowestModule == null || duration.compareTo(slowestModule.duration()) > 0) {
-            slowestModule = new ModuleTiming(name, duration);
+        slowestModules.add(new ModuleTiming(name, elapsedSince(started)));
+        slowestModules.sort(Comparator.comparing(ModuleTiming::duration)
+                .reversed()
+                .thenComparing(ModuleTiming::module));
+        if (slowestModules.size() > LISTED_SLOWEST) {
+            slowestModules.remove(LISTED_SLOWEST);
         }
+    }
+
+    private void timeGoal(String execution, String goal) {
+        Long started = runningMojos.remove(execution);
+        if (started != null && (goalTotals.containsKey(goal) || goalTotals.size() < MAX_GOALS)) {
+            goalTotals.merge(goal, elapsedSince(started), Duration::plus);
+        }
+    }
+
+    private List<GoalTiming> slowestGoals() {
+        return goalTotals.entrySet().stream()
+                .map(total -> new GoalTiming(total.getKey(), total.getValue()))
+                .sorted(Comparator.comparing(GoalTiming::duration).reversed().thenComparing(GoalTiming::goal))
+                .limit(LISTED_SLOWEST)
+                .toList();
     }
 
     private Duration elapsedSince(long start) {

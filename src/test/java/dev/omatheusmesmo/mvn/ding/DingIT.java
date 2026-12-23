@@ -209,6 +209,20 @@ class DingIT {
     }
 
     @Test
+    void slowParallelBuildNamesItsSlowestModulesAndGoals() throws Exception {
+        fixture.reactor("alpha", "beta");
+
+        MavenFixture.Run run = fixture.build(
+                Map.of(), "compile", "-T", "4", "-pl", "alpha,beta", "-Dding.slow-build-threshold=PT0.001S");
+
+        assertEquals(0, run.exitCode(), run.output());
+        assertEquals(1, run.pluginLines().size(), run.output());
+        assertTrue(run.pluginLines().get(0).contains("; slowest modules: "), run.output());
+        assertTrue(run.pluginLines().get(0).contains("; slowest goals: "), run.output());
+        assertTrue(run.pluginLines().get(0).contains("compiler:compile "), run.output());
+    }
+
+    @Test
     void failingNotificationToolLeavesTheBuildUntouched() throws Exception {
         fixture.project();
         fixture.breakNotificationTool();

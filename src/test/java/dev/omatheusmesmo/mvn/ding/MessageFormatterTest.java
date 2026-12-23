@@ -43,7 +43,7 @@ class MessageFormatterTest {
                         new ModuleFailure("core", Optional.of("surefire:test"), true),
                         new ModuleFailure("api", Optional.of("compiler:compile"), false),
                         new ModuleFailure("web", Optional.empty(), false)),
-                Optional.empty());
+                List.of());
 
         Notification notification = formatter.notification(summary);
 
@@ -63,7 +63,7 @@ class MessageFormatterTest {
         List<ModuleFailure> failures = IntStream.range(0, 20)
                 .mapToObj(index -> new ModuleFailure("m" + index, Optional.empty(), false))
                 .toList();
-        BuildSummary summary = summary(Outcome.FAILURE, null, 40, 25, failures, Optional.empty());
+        BuildSummary summary = summary(Outcome.FAILURE, null, 40, 25, failures, List.of());
 
         String line = formatter.terminalLine(summary).orElseThrow();
 
@@ -82,13 +82,41 @@ class MessageFormatterTest {
         assertEquals("\uD83D\uDC22 shop \u00B7 Slow build", notification.title());
         assertEquals("12.5s (limit 10.0s) \u00B7 2 modules \u00B7 slowest: api (9.0s)", notification.body());
         assertEquals(
-                "[mvn-ding] shop: build succeeded but was slow after 12.5s (limit 10.0s)",
+                "[mvn-ding] shop: build succeeded but was slow after 12.5s (limit 10.0s); slowest modules: api 9.0s",
                 formatter.terminalLine(summary).orElseThrow());
     }
 
     @Test
+    void aSlowBuildListsModulesThenGoalsAndThePopupKeepsOneOfEach() {
+        BuildSummary summary = timed(2,
+                List.of(timing("api", 9000), timing("web", 2100)),
+                List.of(goal("surefire:test", 8200), goal("compiler:compile", 1400)));
+
+        assertEquals(
+                "[mvn-ding] shop: build succeeded but was slow after 12.5s (limit 10.0s)"
+                        + "; slowest modules: api 9.0s, web 2.1s"
+                        + "; slowest goals: surefire:test 8.2s, compiler:compile 1.4s",
+                formatter.terminalLine(summary).orElseThrow());
+        assertEquals(
+                "12.5s (limit 10.0s) \u00B7 2 modules \u00B7 slowest: api (9.0s), surefire:test (8.2s)",
+                formatter.notification(summary).body());
+    }
+
+    @Test
+    void aSlowSingleModuleBuildNamesOnlyGoals() {
+        BuildSummary summary = timed(1, List.of(timing("shop", 12000)), List.of(goal("surefire:test", 8200)));
+
+        assertEquals(
+                "[mvn-ding] shop: build succeeded but was slow after 12.5s (limit 10.0s)"
+                        + "; slowest goals: surefire:test 8.2s",
+                formatter.terminalLine(summary).orElseThrow());
+        assertEquals(
+                "12.5s (limit 10.0s) \u00B7 slowest: surefire:test (8.2s)", formatter.notification(summary).body());
+    }
+
+    @Test
     void failureOutranksSlowness() {
-        BuildSummary summary = summary(Outcome.FAILURE, Duration.ofSeconds(10), 1, 0, List.of(), Optional.empty());
+        BuildSummary summary = summary(Outcome.FAILURE, Duration.ofSeconds(10), 1, 0, List.of(), List.of());
 
         assertEquals(NotificationKind.FAILURE, formatter.notification(summary).kind());
         assertEquals("after 12.5s", formatter.notification(summary).body());
@@ -132,7 +160,7 @@ class MessageFormatterTest {
     @CsvSource({"Linux, ANSI_X3.4-1968, false", "Linux, UTF-8, true", "Windows 11, Cp1252, true"})
     void usesSymbolsOnlyWhereTheyArriveIntact(String system, String encoding, boolean decorated) {
         Notification notification = MessageFormatter.forSystem(system, encoding)
-                .notification(summary(Outcome.SUCCESS, null, 2, 0, List.of(), Optional.empty()));
+                .notification(summary(Outcome.SUCCESS, null, 2, 0, List.of(), List.of()));
 
         assertEquals(decorated ? "\u2705 shop \u00B7 Build succeeded" : "shop - Build succeeded", notification.title());
     }
@@ -143,8 +171,22 @@ class MessageFormatterTest {
         assertEquals(expected, MessageFormatter.duration(duration));
     }
 
-    private static Optional<ModuleTiming> slowest(String module, long millis) {
-        return Optional.of(new ModuleTiming(module, Duration.ofMillis(millis)));
+    private static List<ModuleTiming> slowest(String module, long millis) {
+        return List.of(timing(module, millis));
+    }
+
+    private static ModuleTiming timing(String module, long millis) {
+        return new ModuleTiming(module, Duration.ofMillis(millis));
+    }
+
+    private static GoalTiming goal(String goal, long millis) {
+        return new GoalTiming(goal, Duration.ofMillis(millis));
+    }
+
+    private static BuildSummary timed(int modules, List<ModuleTiming> slowestModules, List<GoalTiming> slowestGoals) {
+        return new BuildSummary("shop", Outcome.SUCCESS, Duration.ofMillis(12500),
+                Optional.of(Duration.ofSeconds(10)), modules, modules, 0, 0, List.of(), Optional.empty(),
+                slowestModules, slowestGoals);
     }
 
     private static BuildSummary summary(
@@ -153,16 +195,16 @@ class MessageFormatterTest {
             int modules,
             int failed,
             List<ModuleFailure> failures,
-            Optional<ModuleTiming> slowest) {
+            List<ModuleTiming> slowest) {
         return new BuildSummary("shop", outcome, Duration.ofMillis(12500), Optional.ofNullable(exceeded), modules,
-                modules - Math.min(modules, failed), failed, 0, failures, Optional.empty(), slowest, 0, List.of());
+                modules - Math.min(modules, failed), failed, 0, failures, Optional.empty(), slowest, List.of());
     }
 
     private static BuildSummary failed(
             int modules, int skipped, List<ModuleFailure> failures, Optional<String> cause) {
         int failed = failures.size();
         return new BuildSummary("shop", Outcome.FAILURE, Duration.ofMillis(12500), Optional.empty(), modules,
-                Math.max(0, modules - failed - skipped), failed, skipped, failures, cause, Optional.empty(), 0,
+                Math.max(0, modules - failed - skipped), failed, skipped, failures, cause, List.of(),
                 List.of());
     }
 }
