@@ -17,10 +17,22 @@ public final class MessageFormatter {
     static final int LINE_WIDTH = 60;
 
     private final boolean decorated;
+    private final Optional<CheckoutIdentity> checkout;
 
     /** @param encoding what the notification tool will receive; text stays plain when it cannot carry the symbols */
     public MessageFormatter(Charset encoding) {
         this.decorated = encoding.newEncoder().canEncode("\u2705\u274C\uD83D\uDC22\u00B7");
+        this.checkout = Optional.empty();
+    }
+
+    private MessageFormatter(boolean decorated, Optional<CheckoutIdentity> checkout) {
+        this.decorated = decorated;
+        this.checkout = checkout;
+    }
+
+    /** The same formatter, with notifications identifying the checkout. The terminal line does not change. */
+    MessageFormatter forCheckout(CheckoutIdentity identity) {
+        return new MessageFormatter(decorated, Optional.of(identity));
     }
 
     /** Windows receives the text as Unicode; elsewhere process arguments use the system encoding. */
@@ -33,7 +45,7 @@ public final class MessageFormatter {
 
     public Notification notification(BuildSummary summary) {
         NotificationKind kind = summary.kind();
-        return new Notification(kind, title(summary.project(), kind), body(summary, kind, moduleCount(summary)));
+        return identified(kind, summary.project(), body(summary, kind, moduleCount(summary)));
     }
 
     /**
@@ -44,7 +56,14 @@ public final class MessageFormatter {
     Notification notification(BuildSummary summary, RunFacts facts) {
         NotificationKind kind = summary.kind();
         String body = body(summary, kind, moduleOutcome(summary));
-        return new Notification(kind, title(summary.project(), kind), withFacts(body, facts.byPriority()));
+        return identified(kind, summary.project(), withFacts(body, facts.byPriority()));
+    }
+
+    private Notification identified(NotificationKind kind, String project, String body) {
+        String subject = checkout.flatMap(identity -> identity.label(project))
+                .map(label -> project + " (" + label + ")")
+                .orElse(project);
+        return new Notification(kind, title(subject, kind), body, checkout.map(CheckoutIdentity::replaceKey));
     }
 
     private String withFacts(String body, List<String> facts) {
@@ -131,8 +150,8 @@ public final class MessageFormatter {
         return fields.toString();
     }
 
-    private String title(String project, NotificationKind kind) {
-        String title = join(List.of(project, switch (kind) {
+    private String title(String subject, NotificationKind kind) {
+        String title = join(List.of(subject, switch (kind) {
             case SUCCESS -> "Build succeeded";
             case FAILURE -> "Build failed";
             case SLOW -> "Slow build";

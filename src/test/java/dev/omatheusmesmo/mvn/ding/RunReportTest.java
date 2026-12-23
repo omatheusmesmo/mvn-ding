@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,17 +69,36 @@ class RunReportTest {
         assertTrue(Files.isDirectory(directory.resolve("cache/mvn-ding/history")));
     }
 
+    @Test
+    void bothDetailsIdentifyTheCheckoutInTheTitle() throws IOException {
+        Path head = directory.resolve("project/.git/HEAD");
+        Files.createDirectories(head.getParent());
+        Files.writeString(head, "ref: refs/heads/feat/login\n");
+
+        for (DingDetail detail : DingDetail.values()) {
+            Notification notification = notification(report(detail, false, List.of(), List.of(), Optional.empty()));
+
+            assertEquals("\u2705 shop (feat/login) \u00B7 Build succeeded", notification.title());
+            assertTrue(notification.replaceKey().isPresent());
+        }
+    }
+
     private RunReport report(
             DingDetail detail, boolean history, List<String> goals, List<String> profiles, Optional<String> agent) {
         DingConfig config =
                 new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history, AgentPolicy.DESKTOP_OFF);
-        return new RunReport(config, directory.resolve("project"), goals, profiles, agent);
+        Path project = directory.resolve("project");
+        return new RunReport(config, project, goals, profiles, agent, CheckoutIdentity.read(project));
     }
 
     private String body(RunReport report) {
+        return notification(report).body();
+    }
+
+    private Notification notification(RunReport report) {
         BuildSummary summary = new BuildSummary("shop", Outcome.SUCCESS, Duration.ofMillis(12500), Optional.empty(),
                 1, 1, 0, 0, List.of(), Optional.empty(), List.of(), List.of());
         Map<String, String> environment = Map.of("XDG_CACHE_HOME", directory.resolve("cache").toString());
-        return report.notification(formatter, summary, environment, directory.toString()).body();
+        return report.notification(formatter, summary, environment, directory.toString());
     }
 }

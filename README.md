@@ -145,6 +145,12 @@ On Linux, the icon is selected from the desktop theme when available, with a bun
 
 Each result has a distinct sound: completion, error, and warning. The system sound theme is preferred, followed by bundled sounds. Some Linux notification daemons do not play sounds themselves; in that case the extension invokes an available sound player directly.
 
+### Telling checkouts apart
+
+When the same project is built in several git worktrees, the title names the checkout, for example `✅ shop (feat/login) · Build succeeded`. The label is the current branch (`main` and `master` included), or a short commit id for a detached HEAD. When no branch can be read, it is the name of the checkout directory. It is left out when it would only repeat the project name. mvn-ding reads `.git` and `HEAD` itself and never runs `git`. The terminal line does not name the checkout.
+
+On Linux, each notification also carries the `x-canonical-private-synchronous` hint with a key derived from the project directory, so that a new result replaces the previous one of the same checkout instead of stacking. Daemons such as dunst and SwayNC honour the hint; others ignore it and stack as before. macOS and Windows notifications are not replaced.
+
 ## Terminal line
 
 A failed or slow build also prints one line through Maven's logger, so whoever reads the build output (a person or an agent) can act on it without scrolling. A successful build prints nothing.
