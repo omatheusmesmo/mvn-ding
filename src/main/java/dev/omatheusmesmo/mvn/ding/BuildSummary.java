@@ -9,9 +9,12 @@ public record BuildSummary(
         Outcome outcome,
         Duration duration,
         Optional<Duration> exceededThreshold,
-        int moduleCount,
+        int reactorSize,
+        int builtModuleCount,
         int failedModuleCount,
+        int skippedModuleCount,
         List<ModuleFailure> failures,
+        Optional<String> cause,
         Optional<ModuleTiming> slowestModule,
         long mojoCount,
         List<MojoRecord> recentMojos) {

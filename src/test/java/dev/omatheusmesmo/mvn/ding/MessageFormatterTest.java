@@ -53,7 +53,8 @@ class MessageFormatterTest {
                         + "after 12.5s \u00B7 3 modules",
                 notification.body());
         assertEquals(
-                "[mvn-ding] shop: build failed after 12.5s: core (tests, surefire:test), api (compiler:compile), web",
+                "[mvn-ding] shop: build failed after 12.5s: core (tests, surefire:test), api (compiler:compile), web"
+                        + "; resume: -rf :core",
                 formatter.terminalLine(summary).orElseThrow());
     }
 
@@ -66,7 +67,7 @@ class MessageFormatterTest {
 
         String line = formatter.terminalLine(summary).orElseThrow();
 
-        assertTrue(line.endsWith(": m0, m1, m2 and 22 more"), line);
+        assertTrue(line.endsWith(": m0, m1, m2 and 22 more; resume: -rf :m0"), line);
         assertTrue(formatter.notification(summary).body().contains("m2: failed\nand 22 more\nafter"));
     }
 
@@ -92,6 +93,39 @@ class MessageFormatterTest {
         assertEquals(NotificationKind.FAILURE, formatter.notification(summary).kind());
         assertEquals("after 12.5s", formatter.notification(summary).body());
         assertEquals("[mvn-ding] shop: build failed after 12.5s", formatter.terminalLine(summary).orElseThrow());
+    }
+
+    @Test
+    void anActionableFailureLineListsSkippedResumeAndCauseInThatOrder() {
+        BuildSummary summary = failed(3, 1,
+                List.of(new ModuleFailure("core", Optional.of("surefire:test"), true)),
+                Optional.of("There are test failures."));
+
+        assertEquals(
+                "[mvn-ding] shop: build failed after 12.5s: core (tests, surefire:test); skipped: 1; "
+                        + "resume: -rf :core; cause: \"There are test failures.\"",
+                formatter.terminalLine(summary).orElseThrow());
+        assertEquals("core: tests failed (surefire:test)\nafter 12.5s \u00B7 3 modules (1 skipped)",
+                formatter.notification(summary).body());
+    }
+
+    @Test
+    void aSingleModuleFailureOffersNoResumeHint() {
+        BuildSummary summary = failed(1, 0,
+                List.of(new ModuleFailure("shop", Optional.of("compiler:compile"), false)), Optional.of("boom"));
+
+        assertEquals(
+                "[mvn-ding] shop: build failed after 12.5s: shop (compiler:compile); cause: \"boom\"",
+                formatter.terminalLine(summary).orElseThrow());
+    }
+
+    @Test
+    void aFailureBeforeAnyModuleReportsOnlyTheCause() {
+        BuildSummary summary = failed(0, 0, List.of(), Optional.of("Non-parseable POM"));
+
+        assertEquals(
+                "[mvn-ding] shop: build failed after 12.5s; cause: \"Non-parseable POM\"",
+                formatter.terminalLine(summary).orElseThrow());
     }
 
     @ParameterizedTest
@@ -121,6 +155,14 @@ class MessageFormatterTest {
             List<ModuleFailure> failures,
             Optional<ModuleTiming> slowest) {
         return new BuildSummary("shop", outcome, Duration.ofMillis(12500), Optional.ofNullable(exceeded), modules,
-                failed, failures, slowest, 0, List.of());
+                modules - Math.min(modules, failed), failed, 0, failures, Optional.empty(), slowest, 0, List.of());
+    }
+
+    private static BuildSummary failed(
+            int modules, int skipped, List<ModuleFailure> failures, Optional<String> cause) {
+        int failed = failures.size();
+        return new BuildSummary("shop", Outcome.FAILURE, Duration.ofMillis(12500), Optional.empty(), modules,
+                Math.max(0, modules - failed - skipped), failed, skipped, failures, cause, Optional.empty(), 0,
+                List.of());
     }
 }

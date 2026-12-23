@@ -100,6 +100,18 @@ class DingIT {
         assertEquals(1, run.pluginLines().size(), run.output());
         assertTrue(fixture.popups().contains("broken: compilation failed (compiler:compile)"), fixture.toolCalls());
         assertTrue(fixture.popups().contains("5 modules"), fixture.toolCalls());
+        assertTrue(run.pluginLines().get(0).contains("; resume: -rf :broken; cause: \""), run.output());
+    }
+
+    @Test
+    void haltedReactorCountsSkippedModulesAndOffersToResume() throws Exception {
+        fixture.reactor("alpha", "beta");
+
+        MavenFixture.Run run = fixture.build(AGENT, "compile");
+
+        assertNotEquals(0, run.exitCode(), run.output());
+        assertEquals(1, run.pluginLines().size(), run.output());
+        assertTrue(run.pluginLines().get(0).contains("; skipped: 1; resume: -rf :broken; cause: \""), run.output());
     }
 
     @Test
@@ -110,6 +122,8 @@ class DingIT {
 
         assertNotEquals(0, run.exitCode(), run.output());
         assertEquals(1, run.pluginLines().size(), run.output());
+        assertTrue(run.pluginLines().get(0).contains("; cause: \""), run.output());
+        assertTrue(run.pluginLines().get(0).contains("pom.xml"), run.output());
         assertTrue(fixture.popups().contains("Build failed"), fixture.toolCalls());
     }
 

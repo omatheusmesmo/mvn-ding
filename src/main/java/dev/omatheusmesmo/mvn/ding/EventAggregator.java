@@ -5,9 +5,11 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.LongSupplier;
 
 /** In-memory view of a build. Memory stays bounded and every method is safe for parallel reactor builds. */
@@ -22,14 +24,16 @@ public final class EventAggregator {
 
     private final Map<String, Long> runningModules = new HashMap<>();
     private final Map<String, FailedGoal> failedGoals = new HashMap<>();
+    private final Set<String> builtModules = new HashSet<>();
+    private final Set<String> failedModules = new HashSet<>();
+    private final Set<String> skippedModules = new HashSet<>();
     private final List<ModuleFailure> failures = new ArrayList<>();
     private final Deque<MojoRecord> recentMojos = new ArrayDeque<>();
 
     private String project;
     private ModuleTiming slowestModule;
+    private Optional<String> firstFailureCause = Optional.empty();
     private int reactorSize;
-    private int finishedModules;
-    private int failedModules;
     private long mojoCount;
 
     public EventAggregator(LongSupplier nanoTime, Optional<Duration> slowThreshold, String project) {
@@ -54,47 +58,72 @@ public final class EventAggregator {
 
     public synchronized void moduleSucceeded(String key, String name) {
         finishModule(key, name);
+        builtModules.add(key);
         failedGoals.remove(key);
     }
 
-    public synchronized void moduleFailed(String key, String name) {
+    public synchronized void moduleFailed(String key, String name, Optional<String> cause) {
         finishModule(key, name);
         FailedGoal failed = failedGoals.remove(key);
-        failedModules++;
+        if (failedModules.isEmpty()) {
+            firstFailureCause = Optional.ofNullable(failed).flatMap(FailedGoal::cause).or(() -> cause);
+        }
+        builtModules.remove(key);
+        failedModules.add(key);
         if (failures.size() < MAX_FAILURES) {
             failures.add(new ModuleFailure(
                     name, Optional.ofNullable(failed).map(FailedGoal::goal), failed != null && failed.test()));
         }
     }
 
-    public synchronized void mojoFinished(String key, String name, String goal, boolean test, boolean failed) {
+    public synchronized void moduleSkipped(String key) {
+        skippedModules.add(key);
+    }
+
+    public synchronized void mojoFinished(
+            String key, String name, String goal, boolean test, boolean failed, Optional<String> cause) {
         mojoCount++;
         if (recentMojos.size() == MAX_RECENT_MOJOS) {
             recentMojos.removeFirst();
         }
         recentMojos.addLast(new MojoRecord(name, goal, failed));
         if (failed) {
-            failedGoals.put(key, new FailedGoal(goal, test));
+            failedGoals.put(key, new FailedGoal(goal, test, cause));
         }
     }
 
-    public synchronized BuildSummary summarize(boolean sessionFailed) {
+    /** The session cause is used only when no module reported a failure. */
+    public synchronized BuildSummary summarize(boolean sessionFailed, Optional<String> sessionCause) {
         Duration duration = elapsedSince(startedAt);
+        int built = builtModules.size();
+        int failed = failedModules.size();
+        int size = Math.max(reactorSize, built + failed);
         return new BuildSummary(
                 project,
-                sessionFailed || failedModules > 0 ? Outcome.FAILURE : Outcome.SUCCESS,
+                sessionFailed || failed > 0 ? Outcome.FAILURE : Outcome.SUCCESS,
                 duration,
                 slowThreshold.filter(threshold -> duration.compareTo(threshold) > 0),
-                Math.max(reactorSize, finishedModules),
-                failedModules,
+                size,
+                built,
+                failed,
+                skippedCount(size),
                 failures,
+                failed > 0 ? firstFailureCause : sessionCause,
                 Optional.ofNullable(slowestModule),
                 mojoCount,
                 List.copyOf(recentMojos));
     }
 
+    /** A halted reactor stops without a skip event for the remaining modules, so those are counted by difference. */
+    private int skippedCount(int size) {
+        Set<String> reported = new HashSet<>(skippedModules);
+        reported.removeAll(builtModules);
+        reported.removeAll(failedModules);
+        int unreached = failedModules.isEmpty() ? 0 : size - builtModules.size() - failedModules.size();
+        return Math.max(reported.size(), unreached);
+    }
+
     private void finishModule(String key, String name) {
-        finishedModules++;
         Long started = runningModules.remove(key);
         if (started == null) {
             return;
@@ -109,6 +138,6 @@ public final class EventAggregator {
         return Duration.ofNanos(nanoTime.getAsLong() - start);
     }
 
-    private record FailedGoal(String goal, boolean test) {
+    private record FailedGoal(String goal, boolean test, Optional<String> cause) {
     }
 }

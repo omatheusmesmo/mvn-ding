@@ -26,11 +26,11 @@ class EventAggregatorTest {
         build(aggregator, "core", 3);
         build(aggregator, "api", 8);
 
-        BuildSummary summary = aggregator.summarize(false);
+        BuildSummary summary = aggregator.summarize(false, Optional.empty());
 
         assertEquals(Outcome.SUCCESS, summary.outcome());
         assertEquals(Duration.ofSeconds(11), summary.duration());
-        assertEquals(2, summary.moduleCount());
+        assertEquals(2, summary.reactorSize());
         assertEquals(Optional.of(new ModuleTiming("api", Duration.ofSeconds(8))), summary.slowestModule());
         assertFalse(summary.slow());
     }
@@ -39,10 +39,10 @@ class EventAggregatorTest {
     void attributesAModuleFailureToTheFailingTestGoal() {
         EventAggregator aggregator = aggregator(Optional.empty());
         aggregator.moduleStarted("g:core");
-        aggregator.mojoFinished("g:core", "core", "surefire:test", true, true);
-        aggregator.moduleFailed("g:core", "core");
+        aggregator.mojoFinished("g:core", "core", "surefire:test", true, true, Optional.empty());
+        aggregator.moduleFailed("g:core", "core", Optional.empty());
 
-        BuildSummary summary = aggregator.summarize(true);
+        BuildSummary summary = aggregator.summarize(true, Optional.empty());
 
         assertEquals(Outcome.FAILURE, summary.outcome());
         assertEquals(List.of(new ModuleFailure("core", Optional.of("surefire:test"), true)), summary.failures());
@@ -50,10 +50,10 @@ class EventAggregatorTest {
 
     @Test
     void sessionFailureWithoutAnyModuleIsStillAFailure() {
-        BuildSummary summary = aggregator(Optional.empty()).summarize(true);
+        BuildSummary summary = aggregator(Optional.empty()).summarize(true, Optional.empty());
 
         assertEquals(Outcome.FAILURE, summary.outcome());
-        assertEquals(0, summary.moduleCount());
+        assertEquals(0, summary.reactorSize());
         assertTrue(summary.slowestModule().isEmpty());
     }
 
@@ -61,13 +61,13 @@ class EventAggregatorTest {
     void flagsOnlyBuildsLongerThanTheThreshold() {
         EventAggregator exact = aggregator(Optional.of(Duration.ofSeconds(5)));
         build(exact, "core", 5);
-        boolean atThreshold = exact.summarize(false).slow();
+        boolean atThreshold = exact.summarize(false, Optional.empty()).slow();
 
         EventAggregator over = aggregator(Optional.of(Duration.ofSeconds(5)));
         build(over, "core", 6);
 
         assertFalse(atThreshold);
-        assertTrue(over.summarize(false).slow());
+        assertTrue(over.summarize(false, Optional.empty()).slow());
     }
 
     @Test
@@ -76,11 +76,11 @@ class EventAggregatorTest {
         IntStream.range(0, 500).forEach(index -> {
             String name = "module-" + index;
             aggregator.moduleStarted(name);
-            aggregator.mojoFinished(name, name, "compiler:compile", false, true);
-            aggregator.moduleFailed(name, name);
+            aggregator.mojoFinished(name, name, "compiler:compile", false, true, Optional.empty());
+            aggregator.moduleFailed(name, name, Optional.empty());
         });
 
-        BuildSummary summary = aggregator.summarize(true);
+        BuildSummary summary = aggregator.summarize(true, Optional.empty());
 
         assertEquals(500, summary.failedModuleCount());
         assertEquals(500, summary.mojoCount());
@@ -96,16 +96,77 @@ class EventAggregatorTest {
         IntStream.range(0, 400).forEach(index -> threads.execute(() -> {
             String name = "module-" + index;
             aggregator.moduleStarted(name);
-            aggregator.mojoFinished(name, name, "compiler:compile", false, false);
+            aggregator.mojoFinished(name, name, "compiler:compile", false, false, Optional.empty());
             aggregator.moduleSucceeded(name, name);
         }));
         threads.shutdown();
         assertTrue(threads.awaitTermination(30, TimeUnit.SECONDS));
 
-        BuildSummary summary = aggregator.summarize(false);
+        BuildSummary summary = aggregator.summarize(false, Optional.empty());
 
-        assertEquals(400, summary.moduleCount());
+        assertEquals(400, summary.reactorSize());
         assertEquals(400, summary.mojoCount());
+    }
+
+    @Test
+    void countsModulesAHaltedReactorNeverReachedAsSkippedAndNotAsBuilt() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.reactorSize(5);
+        build(aggregator, "parent", 1);
+        aggregator.moduleFailed("core", "core", Optional.of("boom"));
+
+        BuildSummary summary = aggregator.summarize(true, Optional.empty());
+
+        assertEquals(5, summary.reactorSize());
+        assertEquals(1, summary.builtModuleCount());
+        assertEquals(1, summary.failedModuleCount());
+        assertEquals(3, summary.skippedModuleCount());
+    }
+
+    @Test
+    void countsReportedSkipsOnceWhenTheRestOfTheReactorKeepsBuilding() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.reactorSize(4);
+        aggregator.moduleFailed("core", "core", Optional.empty());
+        aggregator.moduleSkipped("api");
+        aggregator.moduleSkipped("api");
+        build(aggregator, "docs", 1);
+        aggregator.moduleSkipped("web");
+
+        BuildSummary summary = aggregator.summarize(true, Optional.empty());
+
+        assertEquals(1, summary.builtModuleCount());
+        assertEquals(2, summary.skippedModuleCount());
+    }
+
+    @Test
+    void aFailureOutsideAnyModuleSkipsNothingAndKeepsTheSessionCause() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.reactorSize(3);
+
+        BuildSummary summary = aggregator.summarize(true, Optional.of("cycle"));
+
+        assertEquals(0, summary.skippedModuleCount());
+        assertEquals(Optional.of("cycle"), summary.cause());
+    }
+
+    @Test
+    void theCauseBelongsToTheFirstFailingModuleAndPrefersItsGoal() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.mojoFinished("core", "core", "compiler:compile", false, true, Optional.of("from the goal"));
+        aggregator.moduleFailed("core", "core", Optional.of("from the module"));
+        aggregator.moduleFailed("api", "api", Optional.of("second module"));
+
+        assertEquals(Optional.of("from the goal"), aggregator.summarize(true, Optional.of("session")).cause());
+    }
+
+    @Test
+    void aSilentFirstFailureDoesNotBorrowTheCauseOfAnotherModule() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.moduleFailed("core", "core", Optional.empty());
+        aggregator.moduleFailed("api", "api", Optional.of("second module"));
+
+        assertEquals(Optional.empty(), aggregator.summarize(true, Optional.of("session")).cause());
     }
 
     private EventAggregator aggregator(Optional<Duration> threshold) {

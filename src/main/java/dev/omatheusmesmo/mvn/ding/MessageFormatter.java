@@ -34,16 +34,41 @@ public final class MessageFormatter {
         return new Notification(kind, title(summary.project(), kind), body(summary, kind));
     }
 
-    /** At most one line, and only for a failed or slow build. */
+    /**
+     * At most one line, and only for a failed or slow build. A failed build reads as follows, on one line (wrapped here
+     * only for width), with every bracketed field omitted when it does not apply and the fields always in this order:
+     *
+     * <pre>
+     * [mvn-ding] project: build failed after duration[: failures]
+     *     [; skipped: n][; resume: -rf :artifactId][; cause: "text"]
+     * </pre>
+     *
+     * {@code skipped} is the number of modules that never ran because of the failure. {@code resume} appears for
+     * reactors of more than one module and names the first module that failed. {@code cause} is always last and is
+     * text quoted from the build, not written by this extension: see {@link FailureCause} for its limits.
+     */
     public Optional<String> terminalLine(BuildSummary summary) {
         String result = switch (summary.kind()) {
             case SUCCESS -> null;
             case FAILURE -> "build failed after " + duration(summary.duration())
-                    + listedFailures(summary).map(failed -> ": " + failed).orElse("");
+                    + listedFailures(summary).map(failed -> ": " + failed).orElse("")
+                    + recovery(summary);
             case SLOW -> "build succeeded but was slow after " + timeAgainstLimit(summary);
         };
         return Optional.ofNullable(result)
                 .map(text -> (PREFIX + summary.project() + ": " + text).replaceAll("\\R", " "));
+    }
+
+    private static String recovery(BuildSummary summary) {
+        StringBuilder fields = new StringBuilder();
+        if (summary.skippedModuleCount() > 0) {
+            fields.append("; skipped: ").append(summary.skippedModuleCount());
+        }
+        if (summary.reactorSize() > 1 && !summary.failures().isEmpty()) {
+            fields.append("; resume: -rf :").append(summary.failures().get(0).module());
+        }
+        summary.cause().ifPresent(cause -> fields.append("; cause: \"").append(cause).append('"'));
+        return fields.toString();
     }
 
     private String title(String project, NotificationKind kind) {
@@ -70,7 +95,7 @@ public final class MessageFormatter {
         parts.add(kind == NotificationKind.SLOW ? timeAgainstLimit(summary) : duration(summary.duration()));
         moduleCount(summary).ifPresent(parts::add);
         summary.slowestModule()
-                .filter(slowest -> summary.moduleCount() > 1)
+                .filter(slowest -> summary.reactorSize() > 1)
                 .ifPresent(slowest ->
                         parts.add("slowest: " + slowest.module() + " (" + duration(slowest.duration()) + ")"));
         return join(parts);
@@ -112,9 +137,10 @@ public final class MessageFormatter {
     }
 
     private static Optional<String> moduleCount(BuildSummary summary) {
-        return Optional.of(summary.moduleCount())
+        String skipped = summary.skippedModuleCount() > 0 ? " (" + summary.skippedModuleCount() + " skipped)" : "";
+        return Optional.of(summary.reactorSize())
                 .filter(count -> count > 1)
-                .map(count -> count + " modules");
+                .map(count -> count + " modules" + skipped);
     }
 
     private static String timeAgainstLimit(BuildSummary summary) {
