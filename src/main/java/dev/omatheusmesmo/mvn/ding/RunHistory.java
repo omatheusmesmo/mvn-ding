@@ -41,6 +41,28 @@ final class RunHistory {
 
     private final Path file;
 
+    /** How a run compares with the earlier ones. The value counts failures or percent, according to the kind. */
+    record Trend(Kind kind, long value) {
+
+        enum Kind {
+            NONE,
+            RECOVERED,
+            FASTER,
+            SLOWER
+        }
+
+        static final Trend NONE = new Trend(Kind.NONE, 0);
+
+        Optional<String> text() {
+            return Optional.ofNullable(switch (kind) {
+                case NONE -> null;
+                case RECOVERED -> "first green build after " + value + " failures";
+                case FASTER -> value + "% faster than usual";
+                case SLOWER -> value + "% slower than usual";
+            });
+        }
+    }
+
     RunHistory(Path cacheDirectory, Path projectRoot) {
         this.file = cacheDirectory
                 .resolve("history")
@@ -52,7 +74,7 @@ final class RunHistory {
     }
 
     /** Adds the run and says how it compares with the earlier ones. A history problem only costs the trend. */
-    Optional<String> record(BuildSummary summary, String command) {
+    Trend record(BuildSummary summary, String command) {
         Run run = new Run(
                 summary.outcome() == Outcome.SUCCESS,
                 summary.duration().toMillis(),
@@ -60,49 +82,49 @@ final class RunHistory {
                 hash(command));
         try {
             List<Run> runs = read();
-            Optional<String> trend = trend(runs, run);
+            Trend trend = trend(runs, run);
             runs.add(run);
             write(runs.subList(Math.max(0, runs.size() - KEPT_RUNS), runs.size()));
             return trend;
         } catch (IOException | RuntimeException e) {
             LOGGER.debug("Unable to update the run history {}", file, e);
-            return Optional.empty();
+            return Trend.NONE;
         }
     }
 
-    private static Optional<String> trend(List<Run> earlier, Run run) {
+    private static Trend trend(List<Run> earlier, Run run) {
         List<Run> same = earlier.stream()
                 .filter(previous -> previous.command().equals(run.command()))
                 .toList();
         if (!run.succeeded() || same.size() < MIN_PRIOR_RUNS) {
-            return Optional.empty();
+            return Trend.NONE;
         }
         int failures = 0;
         while (failures < same.size() && !same.get(same.size() - 1 - failures).succeeded()) {
             failures++;
         }
         if (failures >= MIN_FAILURE_STREAK) {
-            return Optional.of("first green build after " + failures + " failures");
+            return new Trend(Trend.Kind.RECOVERED, failures);
         }
         return comparedWithUsual(same, run);
     }
 
-    private static Optional<String> comparedWithUsual(List<Run> same, Run run) {
+    private static Trend comparedWithUsual(List<Run> same, Run run) {
         long[] durations = same.stream()
                 .filter(previous -> previous.succeeded() && previous.modules() == run.modules())
                 .mapToLong(Run::millis)
                 .sorted()
                 .toArray();
         if (durations.length < MIN_PRIOR_RUNS) {
-            return Optional.empty();
+            return Trend.NONE;
         }
         long usual = (durations[(durations.length - 1) / 2] + durations[durations.length / 2]) / 2;
         long difference = Math.abs(run.millis() - usual);
         if (usual == 0 || difference < NOTABLE_MILLIS || difference * 100 < usual * NOTABLE_PERCENT) {
-            return Optional.empty();
+            return Trend.NONE;
         }
-        String direction = run.millis() < usual ? "faster" : "slower";
-        return Optional.of(difference * 100 / usual + "% " + direction + " than usual");
+        Trend.Kind direction = run.millis() < usual ? Trend.Kind.FASTER : Trend.Kind.SLOWER;
+        return new Trend(direction, difference * 100 / usual);
     }
 
     private List<Run> read() throws IOException {

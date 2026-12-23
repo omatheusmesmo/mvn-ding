@@ -77,6 +77,20 @@ class DingIT {
     }
 
     @Test
+    void personalityRewordsThePopupAndLeavesTheTerminalLineAlone() throws Exception {
+        fixture.project();
+        String threshold = "-Dding.slow-build-threshold=PT0.001S";
+
+        MavenFixture.Run run = fixture.build(
+                Map.of("LANG", "C.UTF-8", "MVN_DING_PERSONALITY", "minimal"), "validate", threshold);
+
+        assertTrue(fixture.popups().contains("sample (project) \u00B7 "), fixture.toolCalls());
+        assertTrue(!fixture.popups().contains("Slow build"), fixture.toolCalls());
+        assertTrue(!fixture.popups().contains("\uD83D\uDC22"), fixture.toolCalls());
+        assertTrue(run.pluginLines().get(0).contains("build succeeded but was slow after "), run.output());
+    }
+
+    @Test
     void successOutputIsIdenticalWithAndWithoutTheExtension() throws Exception {
         fixture.project();
         fixture.build(Map.of(), "validate");

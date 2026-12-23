@@ -11,7 +11,8 @@ public record DingConfig(
         Map<String, AgentPolicy> agentPolicies,
         DingDetail detail,
         boolean history,
-        AgentPolicy defaultAgentPolicy) {
+        AgentPolicy defaultAgentPolicy,
+        String personality) {
 
     public DingConfig {
         agentPolicies = Map.copyOf(agentPolicies);
@@ -19,7 +20,7 @@ public record DingConfig(
 
     public static DingConfig defaults() {
         return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true,
-                AgentPolicy.DESKTOP_OFF);
+                AgentPolicy.DESKTOP_OFF, Personality.CLASSIC);
     }
 
     public AgentPolicy policyFor(String agent) {

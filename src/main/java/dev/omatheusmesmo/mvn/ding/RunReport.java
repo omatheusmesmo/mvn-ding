@@ -14,7 +14,8 @@ record RunReport(
         List<String> goals,
         List<String> profiles,
         Optional<String> agent,
-        CheckoutIdentity checkout) {
+        CheckoutIdentity checkout,
+        Voice voice) {
 
     static final int MAX_COMMAND_LENGTH = 40;
 
@@ -27,16 +28,16 @@ record RunReport(
 
     Notification notification(
             MessageFormatter formatter, BuildSummary summary, Map<String, String> environment, String userHome) {
-        Optional<String> trend = config.history()
+        RunHistory.Trend trend = config.history()
                 ? new RunHistory(BundledAssets.cacheDirectory(environment, userHome), projectRoot)
                         .record(summary, signature())
-                : Optional.empty();
-        MessageFormatter identified = formatter.forCheckout(checkout);
+                : RunHistory.Trend.NONE;
+        MessageFormatter identified = formatter.forCheckout(checkout).saying(voice.line(summary, trend.kind()));
         if (config.detail() == DingDetail.SHORT) {
             return identified.notification(summary);
         }
         return identified.notification(
-                summary, new RunFacts(command(), agent.filter(name -> !AgentDetector.UNKNOWN.equals(name)), trend));
+                summary, new RunFacts(command(), agent.filter(name -> !AgentDetector.UNKNOWN.equals(name)), trend.text()));
     }
 
     /** Goals and profiles come from the command line and settings, so they are cleaned like any other input. */

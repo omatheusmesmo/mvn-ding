@@ -86,9 +86,11 @@ class RunReportTest {
     private RunReport report(
             DingDetail detail, boolean history, List<String> goals, List<String> profiles, Optional<String> agent) {
         DingConfig config =
-                new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history, AgentPolicy.DESKTOP_OFF);
+                new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history,
+                        AgentPolicy.DESKTOP_OFF, "classic");
         Path project = directory.resolve("project");
-        return new RunReport(config, project, goals, profiles, agent, CheckoutIdentity.read(project));
+        Voice voice = Voice.of(Personality.load(config.personality(), project));
+        return new RunReport(config, project, goals, profiles, agent, CheckoutIdentity.read(project), voice);
     }
 
     private String body(RunReport report) {

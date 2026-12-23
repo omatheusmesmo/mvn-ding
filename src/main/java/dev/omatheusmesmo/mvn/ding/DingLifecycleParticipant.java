@@ -65,7 +65,13 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
         boolean forced = config.mode() == DingMode.ON;
         Path root = rootDirectory(request);
         RunReport report = new RunReport(
-                config, root, request.getGoals(), request.getActiveProfiles(), agent, CheckoutIdentity.read(root));
+                config,
+                root,
+                request.getGoals(),
+                request.getActiveProfiles(),
+                agent,
+                CheckoutIdentity.read(root),
+                Voice.of(Personality.load(config.personality(), root)));
         listener = new BuildEventListener(
                 request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced, report));
         request.setExecutionListener(listener);

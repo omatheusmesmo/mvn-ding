@@ -30,6 +30,7 @@ public final class DingConfigLoader {
     private static final Setting DETAIL = new Setting("ding.detail", "MVN_DING_DETAIL");
     private static final Setting HISTORY = new Setting("ding.history", "MVN_DING_HISTORY");
     private static final Setting AGENTS = new Setting("ding.agents", "MVN_DING_AGENTS");
+    private static final Setting PERSONALITY = new Setting("ding.personality", "MVN_DING_PERSONALITY");
 
     private final Properties file;
     private final Map<String, String> environment;
@@ -54,7 +55,8 @@ public final class DingConfigLoader {
                 agentPolicies(),
                 setting(DETAIL, value -> parseEnum(DingDetail.class, value)).orElse(defaults.detail()),
                 setting(HISTORY, DingConfigLoader::parseSwitch).orElse(defaults.history()),
-                setting(AGENTS, value -> parseEnum(AgentPolicy.class, value)).orElse(defaults.defaultAgentPolicy()));
+                setting(AGENTS, value -> parseEnum(AgentPolicy.class, value)).orElse(defaults.defaultAgentPolicy()),
+                setting(PERSONALITY, Optional::of).orElse(defaults.personality()));
     }
 
     private <T> Optional<T> setting(Setting setting, Function<String, Optional<T>> parser) {
