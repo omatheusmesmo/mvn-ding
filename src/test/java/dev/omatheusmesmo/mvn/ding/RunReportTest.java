@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,8 @@ class RunReportTest {
     @TempDir
     Path directory;
 
+    private int reportsAsked;
+
     @Test
     void theFullBodySaysWhatRanAndWhoStartedIt() {
         RunReport report = report(DingDetail.FULL, true, List.of("clean", "verify"), List.of("integration"),
@@ -36,6 +39,21 @@ class RunReportTest {
         RunReport report = report(DingDetail.SHORT, true, List.of("verify"), List.of("ci"), Optional.of("codex"));
 
         assertEquals("12.5s", body(report));
+    }
+
+    @Test
+    void testTotalsFollowTheOtherFactsAndOnlyTheFullBodyReadsThem() throws IOException {
+        Path reports = Files.createDirectories(directory.resolve("target/surefire-reports"));
+        Files.writeString(reports.resolve("TEST-a.xml"),
+                "<testsuite tests=\"4\" failures=\"0\" errors=\"0\" skipped=\"1\"/>");
+
+        String brief = body(report(DingDetail.SHORT, false, List.of("verify"), List.of(), Optional.empty()));
+        int askedWhenShort = reportsAsked;
+        String full = body(report(DingDetail.FULL, false, List.of("verify"), List.of(), Optional.empty()));
+
+        assertEquals("12.5s", brief);
+        assertEquals(0, askedWhenShort);
+        assertEquals("12.5s\nverify \u00B7 tests: 4 run, 1 skipped", full);
     }
 
     @Test
@@ -91,7 +109,11 @@ class RunReportTest {
                         CommandHookNotifier.Settings.NONE);
         Path project = directory.resolve("project");
         Voice voice = Voice.of(Personality.load(config.personality(), project));
-        return new RunReport(config, project, goals, profiles, agent, CheckoutIdentity.read(project), voice);
+        TestReports tests = new TestReports(() -> {
+            reportsAsked++;
+            return List.of(directory.resolve("target").toString());
+        }, Instant.EPOCH);
+        return new RunReport(config, project, goals, profiles, agent, CheckoutIdentity.read(project), voice, tests);
     }
 
     private String body(RunReport report) {

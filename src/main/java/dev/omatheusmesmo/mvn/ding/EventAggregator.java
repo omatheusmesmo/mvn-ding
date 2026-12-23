@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +32,7 @@ public final class EventAggregator {
     private final Map<String, Long> runningMojos = new HashMap<>();
     private final Map<String, Duration> goalTotals = new HashMap<>();
     private final List<ModuleTiming> slowestModules = new ArrayList<>();
+    private final Set<String> testedBuildDirectories = new LinkedHashSet<>();
 
     private String project;
     private Optional<String> firstFailureCause = Optional.empty();
@@ -91,6 +93,15 @@ public final class EventAggregator {
         if (failed) {
             failedGoals.put(key, new FailedGoal(goal, test, cause));
         }
+    }
+
+    /** Records the build directory of a module that ran tests, so that its reports can be read once the build ends. */
+    public synchronized void testsRan(String buildDirectory) {
+        testedBuildDirectories.add(buildDirectory);
+    }
+
+    public synchronized List<String> testedBuildDirectories() {
+        return List.copyOf(testedBuildDirectories);
     }
 
     /** The session cause is used only when no module reported a failure. */

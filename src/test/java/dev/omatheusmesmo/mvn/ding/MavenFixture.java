@@ -96,6 +96,33 @@ final class MavenFixture {
         write("pom.xml", pom("sample", "jar", ""));
     }
 
+    /** A project whose build runs one passing and one disabled test. */
+    void testedProject() throws IOException {
+        write("pom.xml", pom("tested", "jar", """
+                <build><pluginManagement><plugins>
+                  <plugin><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version></plugin>
+                  <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
+                  <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.6.1</version></plugin>
+                </plugins></pluginManagement></build>
+                <dependencies><dependency>
+                  <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId>
+                  <version>6.1.3</version><scope>test</scope>
+                </dependency></dependencies>
+                """));
+        write("src/test/java/SampleTest.java", """
+                class SampleTest {
+                    @org.junit.jupiter.api.Test
+                    void passes() {
+                    }
+
+                    @org.junit.jupiter.api.Test
+                    @org.junit.jupiter.api.Disabled
+                    void waits() {
+                    }
+                }
+                """);
+    }
+
     /** A reactor that runs several cheap mojos, so build events reach the extension in numbers. */
     void benchmarkReactor(List<String> modules, int mojosPerProject) throws IOException {
         String declared = modules.stream()

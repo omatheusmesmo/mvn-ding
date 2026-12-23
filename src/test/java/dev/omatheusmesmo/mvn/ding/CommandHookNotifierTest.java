@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +100,8 @@ class CommandHookNotifierTest {
                 List.of(),
                 Optional.empty(),
                 CheckoutIdentity.read(directory),
-                voice());
+                voice(),
+                new TestReports(List::of, Instant.EPOCH));
 
         send(report, success(Duration.ofSeconds(1)), Map.of(), NOTIFICATION);
 
@@ -193,7 +195,8 @@ class CommandHookNotifierTest {
                 List.of(),
                 Optional.ofNullable(agent),
                 CheckoutIdentity.read(directory),
-                voice());
+                voice(),
+                new TestReports(List::of, Instant.EPOCH));
     }
 
     private Voice voice() {

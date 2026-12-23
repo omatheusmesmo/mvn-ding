@@ -17,6 +17,7 @@ import org.apache.maven.execution.ExecutionListener;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
+import org.apache.maven.model.Build;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.building.DefaultModelProblem;
 import org.apache.maven.model.building.ModelProblem;
@@ -151,6 +152,41 @@ class BuildEventListenerTest {
         listener.complete(true);
 
         assertEquals(Optional.of("There are test failures."), published.get(0).cause());
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void onlyModulesThatRanATestPluginHaveTheirBuildDirectoryRecorded() {
+        EventAggregator aggregator = new EventAggregator(System::nanoTime, Optional.empty(), "directory");
+        BuildEventListener listener = new BuildEventListener(null, aggregator, published::add);
+
+        listener.mojoSucceeded(executionOf("compiled", "maven-compiler-plugin", "compile"));
+        listener.mojoSucceeded(executionOf("tested", "maven-surefire-plugin", "test"));
+        listener.mojoFailed(executionOf("integrated", "maven-failsafe-plugin", "verify"));
+        listener.mojoSkipped(executionOf("skipped", "maven-surefire-plugin", "test"));
+
+        assertEquals(List.of("/work/tested/out", "/work/integrated/out"), aggregator.testedBuildDirectories());
+    }
+
+    @SuppressWarnings("deprecation")
+    private ExecutionEvent executionOf(String module, String pluginArtifactId, String goal) {
+        MavenProject project = new MavenProject();
+        project.setGroupId("g");
+        project.setArtifactId(module);
+        Build build = new Build();
+        build.setDirectory("/work/" + module + "/out");
+        project.setBuild(build);
+        Plugin plugin = new Plugin();
+        plugin.setArtifactId(pluginArtifactId);
+        MojoExecution mojo = new MojoExecution(plugin, goal, "default");
+        return (ExecutionEvent) Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {ExecutionEvent.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getProject" -> project;
+                    case "getMojoExecution" -> mojo;
+                    default -> null;
+                });
     }
 
     private BuildEventListener listener(ExecutionListener existing) {

@@ -145,7 +145,7 @@ class PersonalityTest {
     @Test
     void theNoteNeverTakesTheRoomOfAFact() {
         RunFacts facts = new RunFacts(
-                Optional.of("clean verify"), Optional.of("claude-code"), Optional.of("18% faster than usual"));
+                Optional.of("clean verify"), Optional.of("claude-code"), Optional.of("18% faster than usual"), Optional.empty());
 
         Notification notification = formatter.saying(first("dry", failure())).notification(failure(), facts);
 
