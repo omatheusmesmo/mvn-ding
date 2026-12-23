@@ -139,6 +139,7 @@ Some agents are covered from their documentation or source only, without a check
 - `cline`: the variable is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. Cline running outside VS Code sets no variable.
 - Gemini Code Assist agent mode in VS Code runs the Gemini CLI, so its builds are expected to be detected as `gemini-cli`. Agent mode in IntelliJ has no known variable.
 - Continue sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=continue`.
+- Aider sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=aider`.
 
 The agent is decided by the first of these that applies:
 
