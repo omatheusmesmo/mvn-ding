@@ -10,6 +10,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -83,6 +84,11 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsPi() {
+        assertEquals(PI, AgentDetector.detect(Map.of("PI_CODING_AGENT", "true")).orElseThrow());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -115,7 +121,8 @@ class AgentDetectorTest {
             "copilot-cli, copilot-cli",
             "goose, goose",
             "junie, junie",
-            "antigravity, antigravity"
+            "antigravity, antigravity",
+            "pi, pi"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
@@ -170,7 +177,7 @@ class AgentDetectorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GOOSE_PROVIDER", "GOOSE_MODEL", "JUNIE_DATA", "JUNIE_VERSION", "ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP", "AGY_CLI_HIDE_LOGO"})
+    @ValueSource(strings = {"GOOSE_PROVIDER", "GOOSE_MODEL", "JUNIE_DATA", "JUNIE_VERSION", "ANTIGRAVITY_DISABLE_EMBEDDED_RIPGREP", "AGY_CLI_HIDE_LOGO", "PI_CODING_AGENT_DIR"})
     void configurationVariablesAreNotMarkers(String variable) {
         assertTrue(AgentDetector.detect(Map.of(variable, "1")).isEmpty());
     }
