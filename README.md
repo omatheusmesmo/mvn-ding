@@ -118,6 +118,7 @@ The recognized agents and their markers are:
 | `pi` | `PI_CODING_AGENT` |
 | `amazon-q` | `AWS_EXECUTION_ENV` containing `AmazonQ-For-CLI` |
 | `mistral-vibe` | `VIBE_SESSION` |
+| `grok-build` | `GROK_AGENT=1` |
 
 The agent is decided by the first of these that applies:
 
