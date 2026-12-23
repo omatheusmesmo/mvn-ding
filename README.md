@@ -140,7 +140,8 @@ The cause is quoted from the build, not written by mvn-ding. It is limited to on
 - Build events are summarized in memory. The extension does not make network requests itself; Maven may access repositories to resolve extensions and ordinary project dependencies.
 - CI measures Maven 3.10 extension loading at about 130 to 190 ms median through `.mvn/extensions.xml` and about 12 ms through `lib/ext`. Shared runner variance is high.
 - On macOS, notifications cannot set an icon. Linux icon detection checks common theme locations. Windows toast delivery is launched without waiting; macOS and Windows are covered by fake-runner tests, while end-to-end notification tests run on Linux.
-- `-q` hides the terminal line. mvnd is not tested.
+- `-q` hides the terminal line.
+- mvnd 1.0.3 works when the extension is declared in the project's `.mvn/extensions.xml`: builds do not share state and each build sees the environment of the client that started it. mvnd 1.0.3 embeds Maven 3.9.11, which does not read `~/.m2/extensions.xml`, so the per-user install has no effect there. Popup symbols follow the locale the daemon was started with. See [the mvnd spike](docs/mvnd-compat-spike.md).
 - A runtime too old for the extension's Java baseline may load Maven without loading the extension, with no explicit warning.
 
 ## License
