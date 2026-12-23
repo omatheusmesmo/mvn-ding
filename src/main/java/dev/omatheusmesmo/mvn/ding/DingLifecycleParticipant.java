@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import javax.inject.Named;
 import javax.inject.Singleton;
@@ -86,13 +87,18 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
             formatter.terminalLine(summary).ifPresent(line -> LOGGER.warn("{}", line));
         }
         if (plan.desktopFor(summary.duration())) {
-            List<Notifier> channels = DesktopNotifiers.forOperatingSystem(
+            CommandRunner runner = new ProcessCommandRunner(COMMAND_BUDGET);
+            List<Notifier> desktop = DesktopNotifiers.forOperatingSystem(
                     operatingSystem,
-                    new ProcessCommandRunner(COMMAND_BUDGET),
+                    runner,
                     plan.sound(),
                     System.getenv(),
                     System.getProperty("user.home"),
                     forced);
+            List<Notifier> channels = Stream.concat(
+                            CommandHookNotifier.forBuild(report, summary, System.getenv(), runner).stream(),
+                            desktop.stream())
+                    .toList();
             if (!channels.isEmpty()) {
                 new NotificationDispatcher(DELIVERY_DEADLINE)
                         .dispatch(
