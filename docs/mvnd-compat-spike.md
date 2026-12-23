@@ -138,7 +138,7 @@ The extension's own startup timing in a warm daemon (`mvn-ding ready in N micros
 ## Follow-up
 
 1. README: replace "mvnd is not tested" with a statement that mvnd 1.0.3 works with `.mvn/extensions.xml`, that `~/.m2/extensions.xml` is not read there, and how this relates to the Maven 3.10 minimum.
-2. CI: add a job that runs one failing build through mvnd and asserts on the terminal line, using a `.mvn/extensions.xml` fixture.
+2. CI: done (#94). The `mvnd` job in `.github/workflows/ci.yml` runs a failing build and then a successful one of another project through one mvnd 1.0.3 daemon on Linux, with `.mvn/extensions.xml` fixtures, and asserts exactly one terminal line for each.
 3. Optional: decide whether the popup encoding should follow something other than the daemon's `sun.jnu.encoding`. The effect is cosmetic.
 
 ## Limitations
