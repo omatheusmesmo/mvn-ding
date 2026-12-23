@@ -19,6 +19,7 @@ public final class AgentDetector {
     public static final String JUNIE = "junie";
     public static final String ANTIGRAVITY = "antigravity";
     public static final String PI = "pi";
+    public static final String AMAZON_Q = "amazon-q";
     public static final String UNKNOWN = "unknown";
 
     public static final String OVERRIDE_PROPERTY = "ding.agent";
