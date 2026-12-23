@@ -46,6 +46,16 @@ public final class MessageFormatter {
      * {@code skipped} is the number of modules that never ran because of the failure. {@code resume} appears for
      * reactors of more than one module and names the first module that failed. {@code cause} is always last and is
      * text quoted from the build, not written by this extension: see {@link FailureCause} for its limits.
+     *
+     * <p>A slow build that succeeded reads as follows, with the fields in this order:
+     *
+     * <pre>
+     * [mvn-ding] project: build succeeded but was slow after duration (limit duration)
+     *     [; slowest modules: module duration, ...][; slowest goals: goal duration, ...]
+     * </pre>
+     *
+     * Each list holds up to three entries, longest first. Modules are listed only for reactors of more than one module.
+     * A goal duration is its total across modules, so in a parallel build it can exceed the duration of the build.
      */
     public Optional<String> terminalLine(BuildSummary summary) {
         String result = switch (summary.kind()) {
@@ -53,7 +63,7 @@ public final class MessageFormatter {
             case FAILURE -> "build failed after " + duration(summary.duration())
                     + listedFailures(summary).map(failed -> ": " + failed).orElse("")
                     + recovery(summary);
-            case SLOW -> "build succeeded but was slow after " + timeAgainstLimit(summary);
+            case SLOW -> "build succeeded but was slow after " + timeAgainstLimit(summary) + slowness(summary);
         };
         return Optional.ofNullable(result)
                 .map(text -> (PREFIX + summary.project() + ": " + text).replaceAll("\\R", " "));
@@ -68,6 +78,23 @@ public final class MessageFormatter {
             fields.append("; resume: -rf :").append(summary.failures().get(0).module());
         }
         summary.cause().ifPresent(cause -> fields.append("; cause: \"").append(cause).append('"'));
+        return fields.toString();
+    }
+
+    private static String slowness(BuildSummary summary) {
+        StringBuilder fields = new StringBuilder();
+        if (summary.reactorSize() > 1 && !summary.slowestModules().isEmpty()) {
+            fields.append("; slowest modules: ")
+                    .append(summary.slowestModules().stream()
+                            .map(timing -> timing.module() + " " + duration(timing.duration()))
+                            .collect(Collectors.joining(", ")));
+        }
+        if (!summary.slowestGoals().isEmpty()) {
+            fields.append("; slowest goals: ")
+                    .append(summary.slowestGoals().stream()
+                            .map(timing -> timing.goal() + " " + duration(timing.duration()))
+                            .collect(Collectors.joining(", ")));
+        }
         return fields.toString();
     }
 
@@ -94,11 +121,27 @@ public final class MessageFormatter {
         List<String> parts = new ArrayList<>();
         parts.add(kind == NotificationKind.SLOW ? timeAgainstLimit(summary) : duration(summary.duration()));
         moduleCount(summary).ifPresent(parts::add);
-        summary.slowestModule()
-                .filter(slowest -> summary.reactorSize() > 1)
-                .ifPresent(slowest ->
-                        parts.add("slowest: " + slowest.module() + " (" + duration(slowest.duration()) + ")"));
+        slowest(summary, kind).ifPresent(parts::add);
         return join(parts);
+    }
+
+    private static Optional<String> slowest(BuildSummary summary, NotificationKind kind) {
+        List<String> entries = new ArrayList<>();
+        summary.slowestModules().stream()
+                .findFirst()
+                .filter(module -> summary.reactorSize() > 1)
+                .ifPresent(module -> entries.add(timed(module.module(), module.duration())));
+        summary.slowestGoals().stream()
+                .findFirst()
+                .filter(goal -> kind == NotificationKind.SLOW)
+                .ifPresent(goal -> entries.add(timed(goal.goal(), goal.duration())));
+        return Optional.of(String.join(", ", entries))
+                .filter(listed -> !listed.isEmpty())
+                .map(listed -> "slowest: " + listed);
+    }
+
+    private static String timed(String name, Duration duration) {
+        return name + " (" + duration(duration) + ")";
     }
 
     private String failureBody(BuildSummary summary) {

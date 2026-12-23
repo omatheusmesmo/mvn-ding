@@ -109,6 +109,7 @@ public final class BuildEventListener implements ExecutionListener {
     @Override
     public void mojoStarted(ExecutionEvent event) {
         delegate.mojoStarted(event);
+        safely(() -> aggregator.mojoStarted(execution(event.getProject(), event.getMojoExecution())));
     }
 
     @Override
@@ -158,7 +159,7 @@ public final class BuildEventListener implements ExecutionListener {
         MojoExecution mojo = event.getMojoExecution();
         aggregator.mojoFinished(
                 key(project),
-                project.getArtifactId(),
+                execution(project, mojo),
                 label(mojo),
                 TEST_PLUGINS.contains(mojo.getArtifactId()),
                 failed,
@@ -168,6 +169,16 @@ public final class BuildEventListener implements ExecutionListener {
     private static String label(MojoExecution mojo) {
         String plugin = mojo.getArtifactId().replaceAll("^maven-|-maven-plugin$|-plugin$", "");
         return plugin + ":" + mojo.getGoal();
+    }
+
+    private static String execution(MavenProject project, MojoExecution mojo) {
+        return String.join(
+                ":",
+                key(project),
+                mojo.getGroupId(),
+                mojo.getArtifactId(),
+                mojo.getGoal(),
+                mojo.getExecutionId());
     }
 
     private static String key(MavenProject project) {

@@ -15,13 +15,13 @@ public record BuildSummary(
         int skippedModuleCount,
         List<ModuleFailure> failures,
         Optional<String> cause,
-        Optional<ModuleTiming> slowestModule,
-        long mojoCount,
-        List<MojoRecord> recentMojos) {
+        List<ModuleTiming> slowestModules,
+        List<GoalTiming> slowestGoals) {
 
     public BuildSummary {
         failures = List.copyOf(failures);
-        recentMojos = List.copyOf(recentMojos);
+        slowestModules = List.copyOf(slowestModules);
+        slowestGoals = List.copyOf(slowestGoals);
     }
 
     public boolean slow() {

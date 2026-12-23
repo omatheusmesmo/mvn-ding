@@ -31,7 +31,11 @@ class EventAggregatorTest {
         assertEquals(Outcome.SUCCESS, summary.outcome());
         assertEquals(Duration.ofSeconds(11), summary.duration());
         assertEquals(2, summary.reactorSize());
-        assertEquals(Optional.of(new ModuleTiming("api", Duration.ofSeconds(8))), summary.slowestModule());
+        assertEquals(
+                List.of(
+                        new ModuleTiming("api", Duration.ofSeconds(8)),
+                        new ModuleTiming("core", Duration.ofSeconds(3))),
+                summary.slowestModules());
         assertFalse(summary.slow());
     }
 
@@ -39,7 +43,7 @@ class EventAggregatorTest {
     void attributesAModuleFailureToTheFailingTestGoal() {
         EventAggregator aggregator = aggregator(Optional.empty());
         aggregator.moduleStarted("g:core");
-        aggregator.mojoFinished("g:core", "core", "surefire:test", true, true, Optional.empty());
+        aggregator.mojoFinished("g:core", "core:test", "surefire:test", true, true, Optional.empty());
         aggregator.moduleFailed("g:core", "core", Optional.empty());
 
         BuildSummary summary = aggregator.summarize(true, Optional.empty());
@@ -54,7 +58,7 @@ class EventAggregatorTest {
 
         assertEquals(Outcome.FAILURE, summary.outcome());
         assertEquals(0, summary.reactorSize());
-        assertTrue(summary.slowestModule().isEmpty());
+        assertTrue(summary.slowestModules().isEmpty());
     }
 
     @Test
@@ -76,22 +80,61 @@ class EventAggregatorTest {
         IntStream.range(0, 500).forEach(index -> {
             String name = "module-" + index;
             aggregator.moduleStarted(name);
-            aggregator.mojoFinished(name, name, "compiler:compile", false, true, Optional.empty());
+            aggregator.mojoStarted(name);
+            now.addAndGet(Duration.ofSeconds(index).toNanos());
+            aggregator.mojoFinished(name, name, "plugin:goal-" + index, false, true, Optional.empty());
             aggregator.moduleFailed(name, name, Optional.empty());
         });
 
         BuildSummary summary = aggregator.summarize(true, Optional.empty());
 
         assertEquals(500, summary.failedModuleCount());
-        assertEquals(500, summary.mojoCount());
         assertEquals(EventAggregator.MAX_FAILURES, summary.failures().size());
-        assertEquals(EventAggregator.MAX_RECENT_MOJOS, summary.recentMojos().size());
-        assertEquals("module-499", Lists.last(summary.recentMojos()).module());
+        assertEquals(
+                List.of("module-499", "module-498", "module-497"),
+                summary.slowestModules().stream().map(ModuleTiming::module).toList());
+        assertEquals(
+                List.of("plugin:goal-199", "plugin:goal-198", "plugin:goal-197"),
+                summary.slowestGoals().stream().map(GoalTiming::goal).toList());
     }
 
     @Test
-    void countsEveryEventFromParallelModules() throws InterruptedException {
+    void timesOverlappingGoalsSeparatelyAndAddsThemUpAcrossModules() {
         EventAggregator aggregator = aggregator(Optional.empty());
+        aggregator.mojoStarted("core:test");
+        advance(2);
+        aggregator.mojoStarted("api:test");
+        advance(3);
+        aggregator.mojoFinished("core", "core:test", "surefire:test", true, false, Optional.empty());
+        aggregator.mojoStarted("core:jar");
+        advance(1);
+        aggregator.mojoFinished("api", "api:test", "surefire:test", true, false, Optional.empty());
+        aggregator.mojoFinished("core", "core:jar", "jar:jar", false, false, Optional.empty());
+
+        BuildSummary summary = aggregator.summarize(false, Optional.empty());
+
+        assertEquals(
+                List.of(
+                        new GoalTiming("surefire:test", Duration.ofSeconds(9)),
+                        new GoalTiming("jar:jar", Duration.ofSeconds(1))),
+                summary.slowestGoals());
+    }
+
+    @Test
+    void anEndWithoutAStartIsNotTimed() {
+        EventAggregator aggregator = aggregator(Optional.empty());
+        advance(5);
+        aggregator.mojoFinished("core", "core:jar", "jar:jar", false, false, Optional.empty());
+
+        assertTrue(aggregator.summarize(false, Optional.empty()).slowestGoals().isEmpty());
+    }
+
+    @Test
+    void timesEveryGoalOfParallelModules() throws InterruptedException {
+        AtomicLong ticks = new AtomicLong();
+        EventAggregator aggregator = new EventAggregator(ticks::get, Optional.empty(), "shop");
+        IntStream.range(0, 400).forEach(index -> aggregator.mojoStarted("module-" + index));
+        ticks.set(Duration.ofSeconds(1).toNanos());
         ExecutorService threads = Executors.newFixedThreadPool(8);
         IntStream.range(0, 400).forEach(index -> threads.execute(() -> {
             String name = "module-" + index;
@@ -105,7 +148,8 @@ class EventAggregatorTest {
         BuildSummary summary = aggregator.summarize(false, Optional.empty());
 
         assertEquals(400, summary.reactorSize());
-        assertEquals(400, summary.mojoCount());
+        assertEquals(
+                List.of(new GoalTiming("compiler:compile", Duration.ofSeconds(400))), summary.slowestGoals());
     }
 
     @Test
@@ -153,7 +197,7 @@ class EventAggregatorTest {
     @Test
     void theCauseBelongsToTheFirstFailingModuleAndPrefersItsGoal() {
         EventAggregator aggregator = aggregator(Optional.empty());
-        aggregator.mojoFinished("core", "core", "compiler:compile", false, true, Optional.of("from the goal"));
+        aggregator.mojoFinished("core", "core:compile", "compiler:compile", false, true, Optional.of("from the goal"));
         aggregator.moduleFailed("core", "core", Optional.of("from the module"));
         aggregator.moduleFailed("api", "api", Optional.of("second module"));
 
@@ -171,6 +215,10 @@ class EventAggregatorTest {
 
     private EventAggregator aggregator(Optional<Duration> threshold) {
         return new EventAggregator(now::get, threshold, "shop");
+    }
+
+    private void advance(int seconds) {
+        now.addAndGet(Duration.ofSeconds(seconds).toNanos());
     }
 
     private void build(EventAggregator aggregator, String name, int seconds) {

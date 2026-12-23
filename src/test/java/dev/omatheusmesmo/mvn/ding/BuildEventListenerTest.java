@@ -75,6 +75,20 @@ class BuildEventListenerTest {
     }
 
     @Test
+    void timesAGoalBetweenItsStartAndEndEvents() {
+        BuildEventListener listener = listener(null);
+        ExecutionEvent event = event(new DefaultMavenExecutionResult());
+
+        listener.mojoStarted(event);
+        listener.mojoSucceeded(event);
+        listener.complete(false);
+
+        assertEquals(
+                List.of("surefire:test"),
+                published.get(0).slowestGoals().stream().map(GoalTiming::goal).toList());
+    }
+
+    @Test
     void summaryIsNamedAfterTheTopLevelProject() {
         BuildEventListener listener = listener(null);
 

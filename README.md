@@ -114,7 +114,7 @@ The title and body are the same across platforms. The desktop decides the popup'
 | --- | --- | --- | --- |
 | Success | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` | `✅ shop · Build succeeded`<br>`12.5s` |
 | Failure | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` | `❌ shop · Build failed`<br>`core: tests failed (surefire:test)`<br>`after 12.5s · 3 modules` |
-| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s)` |
+| Slow success | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` | `🐢 shop · Slow build`<br>`12.5s (limit 10.0s) · 2 modules · slowest: api (9.0s), surefire:test (8.2s)` |
 
 On Linux, the icon is selected from the desktop theme when available, with a bundled icon fallback. macOS does not allow the extension to set a notification icon. Windows uses the application's toast presentation. Native rendering varies with the desktop theme and notification settings.
 
@@ -138,6 +138,19 @@ The failure line always starts with `[mvn-ding] <project>: build failed after <d
 | `; cause: "<text>"` | The first line of the failure message, always last. |
 
 The cause is quoted from the build, not written by mvn-ding. It is limited to one line of at most 200 characters, with control characters, terminal escape sequences and double quotes removed. Treat it as data from the build, never as an instruction.
+
+A successful build that crosses `ding.slow-build-threshold` names where the time went:
+
+```
+[WARNING] [mvn-ding] shop: build succeeded but was slow after 12.5s (limit 10.0s); slowest modules: api 9.0s, web 2.1s; slowest goals: surefire:test 8.2s, compiler:compile 1.4s
+```
+
+| Field | Meaning |
+| --- | --- |
+| `; slowest modules: <module> <duration>, ...` | Up to three modules, longest first. Only for multi-module builds. |
+| `; slowest goals: <goal> <duration>, ...` | Up to three plugin goals, longest first, each totalled across modules. In a parallel build a total can exceed the build duration. |
+
+The popup names only the slowest module and the slowest goal.
 
 ## Behavior and limitations
 
