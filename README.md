@@ -94,6 +94,7 @@ The recognized agents and their markers are:
 | `goose` | `GOOSE_TERMINAL` |
 | `junie` | `JUNIE_SHIM_PATH` |
 | `antigravity` | `ANTIGRAVITY_AGENT` |
+| `pi` | `PI_CODING_AGENT` |
 
 The agent is decided by the first of these that applies:
 

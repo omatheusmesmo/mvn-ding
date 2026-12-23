@@ -10,6 +10,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,8 @@ final class AgentRegistry {
             agent(COPILOT_CLI, "COPILOT_CLI"),
             agent(GOOSE, "GOOSE_TERMINAL"),
             agent(JUNIE, "JUNIE_SHIM_PATH"),
-            agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"));
+            agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"),
+            agent(PI, "PI_CODING_AGENT"));
 
     private AgentRegistry() {
     }
