@@ -4,12 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 5 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -18,9 +20,12 @@ env:
 
 jobs:
   build:
-    name: Maven ${{ matrix.maven }}, Java ${{ matrix.java }}
-    runs-on: ubuntu-latest
+    name: Maven ${{ matrix.maven }}, Java ${{ matrix.java }}${{ matrix.os && format(', {0}', matrix.os) || '' }}
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +42,20 @@ jobs:
             java: "17"
             series: "4"
             sha512: "17b886c0ffb7ec225e514afa8179b3143d855d196cfbb4607ece6272a9b4f51501a389438ab6841b393a4b1391a1b714f07f450daba1951f53f732b400338184"
+          - maven: "4.0.0-rc-7"
+            java: "25"
+            series: "4"
+            sha512: "17b886c0ffb7ec225e514afa8179b3143d855d196cfbb4607ece6272a9b4f51501a389438ab6841b393a4b1391a1b714f07f450daba1951f53f732b400338184"
+          - maven: "3.10.0"
+            java: "17"
+            series: "3"
+            sha512: "908b1501bfb420bf7c8affb855534a9c407fd6099367bfb9f2f2dcb8e9799102bffb84518cde74c679bd76870247c6528683abdd620581bffa90f95d92d175aa"
+            os: macos-latest
+          - maven: "3.10.0"
+            java: "17"
+            series: "3"
+            sha512: "908b1501bfb420bf7c8affb855534a9c407fd6099367bfb9f2f2dcb8e9799102bffb84518cde74c679bd76870247c6528683abdd620581bffa90f95d92d175aa"
+            os: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -48,27 +67,36 @@ jobs:
 
       - name: Install Maven distributions
         run: |
+          root="$RUNNER_TEMP"
+          if command -v cygpath > /dev/null; then root="$(cygpath -m "$RUNNER_TEMP")"; fi
+          verify_sha512() {
+            if command -v sha512sum > /dev/null; then sha512sum -c -; else shasum -a 512 -c -; fi
+          }
           install_maven() {
             local version="$1" series="$2" sha512="$3"
             local archive="apache-maven-$version-bin.tar.gz"
-            [ -d "$RUNNER_TEMP/apache-maven-$version" ] && return 0
-            curl -sSfL --retry 3 -o "$RUNNER_TEMP/$archive" \
-              "https://archive.apache.org/dist/maven/maven-$series/$version/binaries/$archive"
-            echo "$sha512  $RUNNER_TEMP/$archive" | sha512sum -c -
-            tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+            [ -d "$root/apache-maven-$version" ] && return 0
+            (
+              cd "$root"
+              curl -sSfL --retry 3 -o "$archive" \
+                "https://archive.apache.org/dist/maven/maven-$series/$version/binaries/$archive"
+              echo "$sha512  $archive" | verify_sha512
+              tar -xzf "$archive"
+            )
           }
           install_maven "$BUILD_MAVEN_VERSION" 3 "$BUILD_MAVEN_SHA512"
           install_maven "${{ matrix.maven }}" "${{ matrix.series }}" "${{ matrix.sha512 }}"
-          echo "BUILD_MVN=$RUNNER_TEMP/apache-maven-$BUILD_MAVEN_VERSION/bin/mvn" >> "$GITHUB_ENV"
-          echo "TARGET_MVN=$RUNNER_TEMP/apache-maven-${{ matrix.maven }}/bin/mvn" >> "$GITHUB_ENV"
+          echo "BUILD_MVN=$root/apache-maven-$BUILD_MAVEN_VERSION/bin/mvn" >> "$GITHUB_ENV"
+          echo "TARGET_MVN=$root/apache-maven-${{ matrix.maven }}/bin/mvn" >> "$GITHUB_ENV"
 
       - name: Build, test and install the extension
         run: |
           "$TARGET_MVN" --version
-          "$BUILD_MVN" -B -ntp install -Dit.maven.home="$(dirname "$(dirname "$TARGET_MVN")")"
+          "$BUILD_MVN" -B -ntp install -Dit.maven.home="$(dirname "$(dirname "$TARGET_MVN")")" \
+            -Dit.enforceBudget=${{ github.event_name == 'schedule' }}
 
       - name: Check that the release artifacts build
-        if: matrix.maven == '3.10.0' && matrix.java == '17'
+        if: matrix.maven == '3.10.0' && matrix.java == '17' && !matrix.os
         run: '"$BUILD_MVN" -B -ntp -Prelease package -DskipTests'
 
       - name: Report the measured overhead
@@ -81,4 +109,11 @@ jobs:
 
       - name: Load the extension in the fixture project
         working-directory: docs/fixture
-        run: '"$TARGET_MVN" -B -ntp validate'
+        run: |
+          log="$RUNNER_TEMP/fixture.log"
+          "$TARGET_MVN" -B -ntp -X validate > "$log" 2>&1 || { cat "$log"; exit 1; }
+          if ! grep -F "mvn-ding ready in " "$log"; then
+            cat "$log"
+            echo "::error::mvn-ding did not load in the fixture project"
+            exit 1
+          fi

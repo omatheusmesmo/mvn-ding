@@ -52,6 +52,7 @@
     <it.maven.home>${maven.home}</it.maven.home>
     <surefire.version>3.6.1</surefire.version>
     <it.excludedGroups></it.excludedGroups>
+    <it.enforceBudget>false</it.enforceBudget>
     <junit.version>6.1.3</junit.version>
   </properties>
 
@@ -169,6 +170,7 @@
             <it.repository.tail>${settings.localRepository}</it.repository.tail>
             <it.report>${project.build.directory}/overhead.txt</it.report>
             <it.jar>${project.build.directory}/${project.build.finalName}.jar</it.jar>
+            <it.enforceBudget>${it.enforceBudget}</it.enforceBudget>
           </systemPropertyVariables>
         </configuration>
         <executions>
