@@ -67,6 +67,7 @@ ding.mode=auto
 ding.sound=on
 ding.slow-build-threshold=PT2M
 ding.detail=full
+ding.personality=classic
 ding.agents.codex=desktop-off
 ```
 
@@ -77,6 +78,7 @@ ding.agents.codex=desktop-off
 | `ding.slow-build-threshold` | Positive ISO-8601 duration, such as `PT2M` | Disabled | `MVN_DING_SLOW_BUILD_THRESHOLD` |
 | `ding.detail` | `short`, `full` | `full` | `MVN_DING_DETAIL` |
 | `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
+| `ding.personality` | `classic`, `minimal`, `friendly`, `dry`, `hype`, or the path of a pack file | `classic` | `MVN_DING_PERSONALITY` |
 | `ding.agents` | `on`, `off`, `desktop-off` | `desktop-off` | `MVN_DING_AGENTS` |
 | `ding.agents.<name>` | `on`, `off`, `desktop-off` | The value of `ding.agents` | None; configure in `.mvn/ding.properties` |
 
@@ -150,6 +152,38 @@ Each result has a distinct sound: completion, error, and warning. The system sou
 When the same project is built in several git worktrees, the title names the checkout, for example `✅ shop (feat/login) · Build succeeded`. The label is the current branch (`main` and `master` included), or a short commit id for a detached HEAD. When no branch can be read, it is the name of the checkout directory. It is left out when it would only repeat the project name. mvn-ding reads `.git` and `HEAD` itself and never runs `git`. The terminal line does not name the checkout.
 
 On Linux, each notification also carries the `x-canonical-private-synchronous` hint with a key derived from the project directory, so that a new result replaces the previous one of the same checkout instead of stacking. Daemons such as dunst and SwayNC honour the hint; others ignore it and stack as before. macOS and Windows notifications are not replaced.
+
+## Personalities
+
+`ding.personality` changes the voice of the desktop notification. Only the headline and an optional short line change: project, checkout, outcome, duration, failing modules and the other facts stay the same, and the terminal line is never affected. `classic`, the default, is the wording shown above.
+
+| Personality | Success | Failure | Slow build |
+| --- | --- | --- | --- |
+| `classic` | `✅ shop · Build succeeded` | `❌ shop · Build failed` | `🐢 shop · Slow build` |
+| `minimal` | `shop · Passed` | `shop · Failed` | `shop · Passed, slow` |
+| `friendly` | `✅ shop · Nice, the build passed` | `❌ shop · A snag: the build failed` | `🐢 shop · Slow build, but it passed` |
+| `dry` | `✅ shop · It passed. Noted.` | `❌ shop · Failed, with paperwork` | `🐢 shop · Passed, eventually` |
+| `hype` | `✅ shop · Boom, it passed` | `❌ shop · PLOT TWIST: build failed` | `🐢 shop · Slow burn, big win` |
+
+The packs other than `classic` have several variants per outcome, picked at random without an immediate repeat within one JVM. The short line is shown only when the body has a free line, so it never replaces a fact. Some situations have their own variants, in this order of preference: the first successful build after failures, a build of ten minutes or more, a build notably faster or slower than usual, and a build that ends between 22:00 and 05:00 local time. The first and third rely on the run history, so they need `ding.history=on` and follow the rules of the trend described above.
+
+### Writing your own pack
+
+Point `ding.personality` at a UTF-8 properties file, for example `-Dding.personality=.mvn/team.properties`. A relative path starts at the project root.
+
+```properties
+emoji=on
+success.1=Build passed for {project}
+success.1.note=Done in {duration}.
+success.2=All tests happy, build passed
+failure.1=Build failed
+slow.1=Slow build
+success.late.1=Passed. Go to bed.
+```
+
+A key is `<outcome>.<number>` or `<outcome>.<situation>.<number>`, with `.note` appended for the short line. Outcomes are `success`, `failure` and `slow`; situations are `recovered`, `long`, `faster`, `slower` and `late`. `{project}` and `{duration}` are filled in; anything else is left as written. `emoji` is the only property besides the variant keys: `on`, the default, or `off`, which drops the outcome symbol, as `minimal` does, so make sure the words alone say what happened. Any other property has no effect and is named by `mvn -X`. Headlines are cut at 60 characters and longer notes are not shown. An outcome without variants keeps the classic wording, and a file that is missing, unreadable, larger than 16 KiB or without any variant falls back to `classic` (`mvn -X` says so). On a locale that cannot carry them, accents and symbols are removed.
+
+Sound packs are not supported yet; they could follow the same setting, with a pack naming its own sound files for each outcome.
 
 ## Terminal line
 

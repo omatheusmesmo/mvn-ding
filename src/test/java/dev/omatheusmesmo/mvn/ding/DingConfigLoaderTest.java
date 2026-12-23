@@ -90,6 +90,19 @@ class DingConfigLoaderTest {
     }
 
     @Test
+    void personalityIsReadFromEverySourceAndDefaultsToClassic() throws IOException {
+        Map<String, String> environment = Map.of("MVN_DING_PERSONALITY", "dry");
+
+        assertEquals("classic", load("", Map.of(), new Properties()).personality());
+        assertEquals("hype", load("ding.personality=hype", Map.of(), new Properties()).personality());
+        assertEquals("dry", load("ding.personality=hype", environment, new Properties()).personality());
+        assertEquals(
+                "packs/mine.properties",
+                load("ding.personality=hype", environment, properties("ding.personality", "packs/mine.properties"))
+                        .personality());
+    }
+
+    @Test
     void soundIsOnByDefaultAndFollowsPrecedence() throws IOException {
         assertTrue(load("", Map.of(), new Properties()).sound());
         assertFalse(load("ding.sound=off", Map.of(), new Properties()).sound());

@@ -27,7 +27,7 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, soundSetting, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.OFF),
-                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF);
+                DingDetail.FULL, true, AgentPolicy.DESKTOP_OFF, "classic");
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));
@@ -53,7 +53,7 @@ class DeliveryPlanTest {
             boolean desktop, boolean terminal, boolean sound) {
         DingConfig config = new DingConfig(
                 mode, true, Optional.empty(), Map.of("opencode", AgentPolicy.ON, "codex", AgentPolicy.DESKTOP_OFF),
-                DingDetail.FULL, true, defaultPolicy);
+                DingDetail.FULL, true, defaultPolicy, "classic");
 
         assertEquals(new DeliveryPlan(desktop, terminal, sound),
                 DeliveryPlan.of(config, Optional.ofNullable(agent)));

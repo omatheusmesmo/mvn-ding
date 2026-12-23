@@ -2,6 +2,7 @@ package dev.omatheusmesmo.mvn.ding;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,21 +19,33 @@ public final class MessageFormatter {
 
     private final boolean decorated;
     private final Optional<CheckoutIdentity> checkout;
+    private final Optional<Personality.Line> line;
 
     /** @param encoding what the notification tool will receive; text stays plain when it cannot carry the symbols */
     public MessageFormatter(Charset encoding) {
         this.decorated = encoding.newEncoder().canEncode("\u2705\u274C\uD83D\uDC22\u00B7");
         this.checkout = Optional.empty();
+        this.line = Optional.empty();
     }
 
-    private MessageFormatter(boolean decorated, Optional<CheckoutIdentity> checkout) {
+    private MessageFormatter(
+            boolean decorated, Optional<CheckoutIdentity> checkout, Optional<Personality.Line> line) {
         this.decorated = decorated;
         this.checkout = checkout;
+        this.line = line;
     }
 
     /** The same formatter, with notifications identifying the checkout. The terminal line does not change. */
     MessageFormatter forCheckout(CheckoutIdentity identity) {
-        return new MessageFormatter(decorated, Optional.of(identity));
+        return new MessageFormatter(decorated, Optional.of(identity), line);
+    }
+
+    /**
+     * The same formatter, with notifications worded by a personality: its headline replaces the classic one and its
+     * note is added when the body has a free line. The terminal line does not change.
+     */
+    MessageFormatter saying(Optional<Personality.Line> words) {
+        return new MessageFormatter(decorated, checkout, words);
     }
 
     /** Windows receives the text as Unicode; elsewhere process arguments use the system encoding. */
@@ -63,14 +76,35 @@ public final class MessageFormatter {
         String subject = checkout.flatMap(identity -> identity.label(project))
                 .map(label -> project + " (" + label + ")")
                 .orElse(project);
-        return new Notification(kind, title(subject, kind), body, checkout.map(CheckoutIdentity::replaceKey));
+        return new Notification(kind, title(subject, kind), withNote(body), checkout.map(CheckoutIdentity::replaceKey));
+    }
+
+    private String withNote(String body) {
+        return line.flatMap(Personality.Line::note)
+                .map(this::carried)
+                .filter(note -> !note.isEmpty() && note.length() <= LINE_WIDTH)
+                .filter(note -> occupiedLines(List.of(body.split("\n"))) < BODY_LINES)
+                .map(note -> body + "\n" + note)
+                .orElse(body);
+    }
+
+    /** Text from a pack loses what the encoding cannot carry, keeping the base letters of accented ones. */
+    private String carried(String text) {
+        if (decorated) {
+            return text;
+        }
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("[^ -~]", "").strip();
+    }
+
+    private static int occupiedLines(List<String> lines) {
+        return lines.stream()
+                .mapToInt(text -> (text.length() + LINE_WIDTH - 1) / LINE_WIDTH)
+                .sum();
     }
 
     private String withFacts(String body, List<String> facts) {
         List<String> lines = new ArrayList<>(List.of(body.split("\n")));
-        int occupied = lines.stream()
-                .mapToInt(line -> (line.length() + LINE_WIDTH - 1) / LINE_WIDTH)
-                .sum();
+        int occupied = occupiedLines(lines);
         int own = 0;
         for (String fact : facts) {
             String joined = own > 0 ? join(List.of(lines.get(lines.size() - 1), fact)) : "";
@@ -151,12 +185,15 @@ public final class MessageFormatter {
     }
 
     private String title(String subject, NotificationKind kind) {
-        String title = join(List.of(subject, switch (kind) {
-            case SUCCESS -> "Build succeeded";
-            case FAILURE -> "Build failed";
-            case SLOW -> "Slow build";
-        }));
-        if (!decorated) {
+        String headline = line.map(words -> carried(words.headline()))
+                .filter(words -> !words.isEmpty())
+                .orElse(switch (kind) {
+                    case SUCCESS -> "Build succeeded";
+                    case FAILURE -> "Build failed";
+                    case SLOW -> "Slow build";
+                });
+        String title = join(List.of(subject, headline));
+        if (!decorated || !line.map(Personality.Line::emoji).orElse(true)) {
             return title;
         }
         return switch (kind) {

@@ -28,8 +28,8 @@ class RunHistoryTest {
         RunHistory history = history("shop");
         repeat(history, 4, Outcome.SUCCESS, 10000);
 
-        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 5000), "verify"));
-        assertEquals(Optional.of("50% faster than usual"), history.record(run(Outcome.SUCCESS, 5000), "verify"));
+        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 5000), "verify").text());
+        assertEquals(Optional.of("50% faster than usual"), history.record(run(Outcome.SUCCESS, 5000), "verify").text());
     }
 
     @ParameterizedTest
@@ -44,7 +44,7 @@ class RunHistoryTest {
         RunHistory history = history("shop");
         repeat(history, 5, Outcome.SUCCESS, usual);
 
-        assertEquals(expected, history.record(run(Outcome.SUCCESS, now), "verify").orElse(""));
+        assertEquals(expected, history.record(run(Outcome.SUCCESS, now), "verify").text().orElse(""));
     }
 
     @Test
@@ -52,8 +52,8 @@ class RunHistoryTest {
         RunHistory history = history("shop");
         repeat(history, 5, Outcome.SUCCESS, 10000);
 
-        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 1000), "clean"));
-        assertEquals(Optional.empty(), history.record(summary(Outcome.SUCCESS, 1000, 1), "verify"));
+        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 1000), "clean").text());
+        assertEquals(Optional.empty(), history.record(summary(Outcome.SUCCESS, 1000, 1), "verify").text());
     }
 
     @Test
@@ -64,7 +64,7 @@ class RunHistoryTest {
 
         assertEquals(
                 Optional.of("first green build after 3 failures"),
-                history.record(run(Outcome.SUCCESS, 10000), "verify"));
+                history.record(run(Outcome.SUCCESS, 10000), "verify").text());
     }
 
     @Test
@@ -72,8 +72,8 @@ class RunHistoryTest {
         RunHistory history = history("shop");
         repeat(history, 5, Outcome.SUCCESS, 10000);
 
-        assertEquals(Optional.empty(), history.record(run(Outcome.FAILURE, 1000), "verify"));
-        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 10000), "verify"));
+        assertEquals(Optional.empty(), history.record(run(Outcome.FAILURE, 1000), "verify").text());
+        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 10000), "verify").text());
     }
 
     @Test
@@ -105,7 +105,7 @@ class RunHistoryTest {
         Files.write(history.file(), new byte[] {(byte) 0xff, (byte) 0xfe, '\n', 'S', ' ', 'x', '\n'});
         Files.write(history.file(), valid, java.nio.file.StandardOpenOption.APPEND);
 
-        assertEquals(Optional.of("50% faster than usual"), history.record(run(Outcome.SUCCESS, 5000), "verify"));
+        assertEquals(Optional.of("50% faster than usual"), history.record(run(Outcome.SUCCESS, 5000), "verify").text());
         assertEquals(6, Files.readAllLines(history.file()).size());
     }
 
@@ -115,7 +115,7 @@ class RunHistoryTest {
         Files.createDirectories(history.file().getParent());
         Files.writeString(history.file(), "x".repeat(RunHistory.MAX_FILE_BYTES + 1));
 
-        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 5000), "verify"));
+        assertEquals(Optional.empty(), history.record(run(Outcome.SUCCESS, 5000), "verify").text());
         assertEquals(1, Files.readAllLines(history.file()).size());
     }
 
@@ -123,7 +123,7 @@ class RunHistoryTest {
     void anUnusableLocationCostsOnlyTheTrend() throws IOException {
         Files.writeString(directory.resolve("history"), "a file where the directory belongs");
 
-        assertEquals(Optional.empty(), history("shop").record(run(Outcome.SUCCESS, 5000), "verify"));
+        assertEquals(Optional.empty(), history("shop").record(run(Outcome.SUCCESS, 5000), "verify").text());
     }
 
     private RunHistory history(String project) {
