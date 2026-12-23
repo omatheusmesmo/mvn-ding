@@ -140,6 +140,7 @@ Some agents are covered from their documentation or source only, without a check
 - Gemini Code Assist agent mode in VS Code runs the Gemini CLI, so its builds are expected to be detected as `gemini-cli`. Agent mode in IntelliJ has no known variable.
 - Continue sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=continue`.
 - Aider sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=aider`.
+- JetBrains Air documents no variable of its own. It runs other agents (Junie, Codex, Claude, Copilot, Pi, Gemini CLI, Antigravity), whose own markers apply where they are passed on. Otherwise name it with `MVN_DING_AGENT=jetbrains-air`.
 
 The agent is decided by the first of these that applies:
 
