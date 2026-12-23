@@ -116,6 +116,7 @@ The recognized agents and their markers are:
 | `junie` | `JUNIE_SHIM_PATH` |
 | `antigravity` | `ANTIGRAVITY_AGENT` |
 | `pi` | `PI_CODING_AGENT` |
+| `amazon-q` | `AWS_EXECUTION_ENV` containing `AmazonQ-For-CLI` |
 
 The agent is decided by the first of these that applies:
 

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.mvn.ding;
 
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
@@ -88,6 +89,18 @@ class AgentDetectorTest {
         assertEquals(PI, AgentDetector.detect(Map.of("PI_CODING_AGENT", "true")).orElseThrow());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"AmazonQ-For-CLI Version/1.19.7", "AWS_Lambda_java21 AmazonQ-For-CLI Version/1.19.7"})
+    void detectsAmazonQ(String value) {
+        assertEquals(AMAZON_Q, AgentDetector.detect(Map.of("AWS_EXECUTION_ENV", value)).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CloudShell", "AWS_Lambda_java21", "AWS_ECS_FARGATE"})
+    void otherAwsExecutionEnvironmentsAreNotAmazonQ(String value) {
+        assertTrue(AgentDetector.detect(Map.of("AWS_EXECUTION_ENV", value)).isEmpty());
+    }
+
     @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
@@ -122,7 +135,8 @@ class AgentDetectorTest {
             "goose, goose",
             "junie, junie",
             "antigravity, antigravity",
-            "pi, pi"
+            "pi, pi",
+            "amazon-q, amazon-q"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());

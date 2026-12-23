@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.mvn.ding;
 
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
@@ -15,6 +16,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /** The agents this extension knows about, each with the environment variables that reveal it. */
@@ -31,7 +33,8 @@ final class AgentRegistry {
             agent(GOOSE, "GOOSE_TERMINAL"),
             agent(JUNIE, "JUNIE_SHIM_PATH"),
             agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"),
-            agent(PI, "PI_CODING_AGENT"));
+            agent(PI, "PI_CODING_AGENT"),
+            agent(AMAZON_Q, "AWS_EXECUTION_ENV").requiring(value -> value.contains("AmazonQ-For-CLI")));
 
     private AgentRegistry() {
     }
@@ -55,19 +58,24 @@ final class AgentRegistry {
     }
 
     private static Agent agent(String name, String... markers) {
-        return new Agent(name, List.of(markers), Set.of());
+        return new Agent(name, List.of(markers), value -> true, Set.of());
     }
 
-    record Agent(String name, List<String> markers, Set<String> supersedes) {
+    record Agent(String name, List<String> markers, Predicate<String> accepts, Set<String> supersedes) {
 
         Agent superseding(String... others) {
-            return new Agent(name, markers, Set.of(others));
+            return new Agent(name, markers, accepts, Set.of(others));
+        }
+
+        /** For a variable that others also set, only a value this accepts reveals the agent. */
+        Agent requiring(Predicate<String> accepted) {
+            return new Agent(name, markers, accepted, supersedes);
         }
 
         boolean isMarkedIn(Map<String, String> environment) {
             return markers.stream()
                     .map(environment::get)
-                    .anyMatch(value -> value != null && !value.isBlank());
+                    .anyMatch(value -> value != null && !value.isBlank() && accepts.test(value));
         }
     }
 }
