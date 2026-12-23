@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 public final class DesktopNotifiers {
@@ -16,20 +15,21 @@ public final class DesktopNotifiers {
     private DesktopNotifiers() {
     }
 
-    public static Optional<Notifier> forOperatingSystem(
+    /** Selects the channels that apply to this system, which may be none. */
+    public static List<Notifier> forOperatingSystem(
             String name, CommandRunner runner, boolean sound, Map<String, String> environment, String userHome) {
         String system = name.toLowerCase(Locale.ROOT);
         BundledAssets bundled = BundledAssets.in(environment, userHome);
         if (system.startsWith("linux")) {
-            return Optional.of(new LinuxNotifier(runner, sound, dataDirectories(environment), bundled));
+            return List.of(new LinuxNotifier(runner, sound, dataDirectories(environment), bundled));
         }
         if (system.startsWith("mac")) {
-            return Optional.of(new MacNotifier(runner, sound, MAC_SOUNDS, bundled));
+            return List.of(new MacNotifier(runner, sound, MAC_SOUNDS, bundled));
         }
         if (system.startsWith("windows")) {
-            return Optional.of(new WindowsNotifier(runner, sound, bundled));
+            return List.of(new WindowsNotifier(runner, sound, bundled));
         }
-        return Optional.empty();
+        return List.of();
     }
 
     private static List<Path> dataDirectories(Map<String, String> environment) {

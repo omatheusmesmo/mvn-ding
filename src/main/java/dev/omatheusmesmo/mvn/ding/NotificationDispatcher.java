@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.mvn.ding;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -16,9 +17,13 @@ public final class NotificationDispatcher {
         this.deadline = deadline;
     }
 
-    /** Delivers on a daemon thread and waits at most until the deadline. It never propagates a delivery failure. */
-    public void dispatch(Notifier notifier, Notification notification) {
-        Thread delivery = new Thread(() -> deliver(notifier, notification), "mvn-ding");
+    /**
+     * Delivers to every channel in turn on a daemon thread and waits at most until the deadline, which the channels
+     * share. It never propagates a delivery failure, and a failing channel does not stop the ones after it.
+     */
+    public void dispatch(List<Notifier> channels, Notification notification) {
+        Thread delivery = new Thread(
+                () -> channels.forEach(channel -> deliver(channel, notification)), "mvn-ding");
         delivery.setDaemon(true);
         delivery.start();
         try {
