@@ -228,8 +228,28 @@ class MessageFormatterTest {
         assertEquals(expected, MessageFormatter.duration(duration));
     }
 
+    @Test
+    void testTotalsAreTheFirstFactDropped() {
+        String totals = "tests: 412 run, 2 failed, 5 skipped";
+        BuildSummary summary = new BuildSummary("shop", Outcome.SUCCESS, Duration.ofMillis(12500), Optional.empty(),
+                1, 1, 0, 0, List.of(), Optional.empty(), List.of(), List.of());
+        MessageFormatter formatter = new MessageFormatter(StandardCharsets.UTF_8);
+
+        String roomy = formatter.notification(summary, new RunFacts(
+                Optional.of("verify"), Optional.empty(), Optional.empty(), Optional.of(totals))).body();
+        String crowded = formatter.notification(summary, new RunFacts(
+                Optional.of("a".repeat(40)), Optional.of("b".repeat(30)), Optional.empty(), Optional.of(totals))).body();
+
+        assertEquals("12.5s\nverify \u00B7 " + totals, roomy);
+        assertEquals("12.5s\n" + "a".repeat(40) + "\nstarted by " + "b".repeat(30), crowded);
+    }
+
     private static RunFacts facts(String command, String agent, String trend) {
-        return new RunFacts(Optional.ofNullable(command), Optional.ofNullable(agent), Optional.ofNullable(trend));
+        return new RunFacts(
+                Optional.ofNullable(command),
+                Optional.ofNullable(agent),
+                Optional.ofNullable(trend),
+                Optional.empty());
     }
 
     private static List<ModuleTiming> slowest(String module, long millis) {

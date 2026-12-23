@@ -62,8 +62,8 @@ public final class MessageFormatter {
     }
 
     /**
-     * The full notification. Modules are counted by outcome, and the facts follow in the order trend, command, agent
-     * while the body stays within {@link #BODY_LINES} lines of {@link #LINE_WIDTH} characters; the first fact that
+     * The full notification. Modules are counted by outcome, and the facts follow in the order trend, command, agent,
+     * test totals while the body stays within {@link #BODY_LINES} lines of {@link #LINE_WIDTH} characters; the first fact that
      * does not fit is dropped together with all the less important ones. Failed modules are never dropped for a fact.
      */
     Notification notification(BuildSummary summary, RunFacts facts) {

@@ -324,6 +324,21 @@ class DingIT {
     }
 
     @Test
+    void testTotalsAreReadOnlyForADeliveredNotification() throws Exception {
+        fixture.testedProject();
+
+        MavenFixture.Run quiet = fixture.build(AGENT, "test", "-X");
+
+        assertEquals(0, quiet.exitCode(), quiet.output());
+        assertTrue(!quiet.output().contains("test reports"), quiet.output());
+
+        MavenFixture.Run delivered = fixture.build(Map.of(), "test", "-X");
+
+        assertTrue(delivered.output().contains("Read 1 test reports"), delivered.output());
+        assertTrue(fixture.popups().contains("tests: 2 run, 1 skipped"), fixture.toolCalls());
+    }
+
+    @Test
     void slowParallelBuildNamesItsSlowestModulesAndGoals() throws Exception {
         fixture.reactor("alpha", "beta");
 

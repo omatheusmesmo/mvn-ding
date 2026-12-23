@@ -3,6 +3,7 @@ package dev.omatheusmesmo.mvn.ding;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -72,7 +73,8 @@ public class DingLifecycleParticipant extends AbstractMavenLifecycleParticipant 
                 request.getActiveProfiles(),
                 agent,
                 CheckoutIdentity.read(root),
-                Voice.of(Personality.load(config.personality(), root)));
+                Voice.of(Personality.load(config.personality(), root)),
+                new TestReports(aggregator::testedBuildDirectories, Instant.now()));
         listener = new BuildEventListener(
                 request.getExecutionListener(), aggregator, summary -> publish(summary, plan, forced, report));
         request.setExecutionListener(listener);

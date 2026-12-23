@@ -157,13 +157,17 @@ public final class BuildEventListener implements ExecutionListener {
     private void recordMojo(ExecutionEvent event, boolean failed) {
         MavenProject project = event.getProject();
         MojoExecution mojo = event.getMojoExecution();
+        boolean test = TEST_PLUGINS.contains(mojo.getArtifactId());
         aggregator.mojoFinished(
                 key(project),
                 execution(project, mojo),
                 label(mojo),
-                TEST_PLUGINS.contains(mojo.getArtifactId()),
+                test,
                 failed,
                 failed ? FailureCause.of(event.getException()) : Optional.empty());
+        if (test && project.getBuild() != null && project.getBuild().getDirectory() != null) {
+            aggregator.testsRan(project.getBuild().getDirectory());
+        }
     }
 
     private static String label(MojoExecution mojo) {
