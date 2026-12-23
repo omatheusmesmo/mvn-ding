@@ -14,6 +14,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.WARP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WINDSURF;
 
 import java.util.List;
@@ -40,7 +41,8 @@ final class AgentRegistry {
             agent(AMAZON_Q, "AWS_EXECUTION_ENV").requiring(value -> value.contains("AmazonQ-For-CLI")),
             agent(MISTRAL_VIBE, "VIBE_SESSION"),
             agent(GROK_BUILD, "GROK_AGENT").requiring("1"::equals),
-            agent(WINDSURF, "WINDSURF_CASCADE_TERMINAL"));
+            agent(WINDSURF, "WINDSURF_CASCADE_TERMINAL"),
+            agent(WARP, "OZ_HARNESS").requiring("oz"::equals));
 
     private AgentRegistry() {
     }

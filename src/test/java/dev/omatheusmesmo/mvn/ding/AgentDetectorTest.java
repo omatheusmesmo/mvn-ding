@@ -15,6 +15,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.WARP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WINDSURF;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,6 +127,16 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsWarp() {
+        assertEquals(WARP, AgentDetector.detect(Map.of("OZ_HARNESS", "oz")).orElseThrow());
+    }
+
+    @Test
+    void warpWithAnotherValueIsNotAMarker() {
+        assertTrue(AgentDetector.detect(Map.of("OZ_HARNESS", "0")).isEmpty());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -163,7 +174,8 @@ class AgentDetectorTest {
             "amazon-q, amazon-q",
             "mistral-vibe, mistral-vibe",
             "grok-build, grok-build",
-            "windsurf, windsurf"
+            "windsurf, windsurf",
+            "warp, warp"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
