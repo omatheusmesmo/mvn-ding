@@ -25,6 +25,16 @@ public final class AgentDetector {
     public static final String WINDSURF = "windsurf";
     public static final String WARP = "warp";
     public static final String CLINE = "cline";
+    public static final String AMP = "amp";
+    public static final String QWEN_CODE = "qwen-code";
+    public static final String CRUSH = "crush";
+    public static final String AUGGIE = "auggie";
+    public static final String KIRO = "kiro";
+    public static final String QODER = "qoder";
+    public static final String OPENHANDS = "openhands";
+    public static final String DEVIN = "devin";
+    public static final String OPENCLAW = "openclaw";
+    public static final String COPILOT_VSCODE = "copilot-vscode";
     public static final String UNKNOWN = "unknown";
 
     public static final String OVERRIDE_PROPERTY = "ding.agent";

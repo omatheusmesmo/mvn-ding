@@ -1,20 +1,30 @@
 package dev.omatheusmesmo.mvn.ding;
 
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.AUGGIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLINE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_VSCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CRUSH;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.DEVIN;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GROK_BUILD;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.JUNIE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.KIRO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.MISTRAL_VIBE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCLAW;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENHANDS;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.PI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.QODER;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.QWEN_CODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WARP;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.WINDSURF;
 
@@ -34,7 +44,7 @@ final class AgentRegistry {
             agent(CODEX, "CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_CI"),
             agent(CURSOR, "CURSOR_AGENT", "CURSOR_CONVERSATION_ID"),
             agent(GEMINI_CLI, "GEMINI_CLI"),
-            agent(COPILOT_CLI, "COPILOT_CLI"),
+            agent(COPILOT_CLI, "COPILOT_CLI").superseding(COPILOT_VSCODE),
             agent(GOOSE, "GOOSE_TERMINAL"),
             agent(JUNIE, "JUNIE_SHIM_PATH"),
             agent(ANTIGRAVITY, "ANTIGRAVITY_AGENT"),
@@ -44,7 +54,18 @@ final class AgentRegistry {
             agent(GROK_BUILD, "GROK_AGENT").requiring("1"::equals),
             agent(WINDSURF, "WINDSURF_CASCADE_TERMINAL"),
             agent(WARP, "OZ_HARNESS").requiring("oz"::equals),
-            agent(CLINE, "CLINE_ACTIVE").requiring("true"::equals));
+            agent(CLINE, "CLINE_ACTIVE", "CLINE_WRAPPER_PATH")
+                    .requiring(value -> value.equals("true") || value.contains("cline")),
+            agent(AMP, "AMP_CURRENT_THREAD_ID").superseding(CLAUDE_CODE),
+            agent(QWEN_CODE, "QWEN_CODE").requiring("1"::equals),
+            agent(CRUSH, "CRUSH").requiring("1"::equals),
+            agent(AUGGIE, "AUGMENT_AGENT").requiring("1"::equals),
+            agent(KIRO, "AGENT_CONTEXT_OUT", "AGENT_DISPLAY_OUT").superseding(AMAZON_Q),
+            agent(QODER, "QODER_AGENT"),
+            agent(OPENHANDS, "AI_AGENT").requiring("openhands"::equals),
+            agent(DEVIN, "AI_AGENT").requiring(value -> value.startsWith("devin_")),
+            agent(OPENCLAW, "OPENCLAW_SHELL").requiring("exec"::equals),
+            agent(COPILOT_VSCODE, "COPILOT_AGENT").requiring("1"::equals));
 
     private AgentRegistry() {
     }

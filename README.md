@@ -130,13 +130,33 @@ The recognized agents and their markers are:
 | `grok-build` | `GROK_AGENT=1` |
 | `windsurf` | `WINDSURF_CASCADE_TERMINAL` |
 | `warp` | `OZ_HARNESS=oz` |
-| `cline` | `CLINE_ACTIVE=true` |
+| `cline` | `CLINE_ACTIVE=true`, `CLINE_WRAPPER_PATH` |
+| `amp` | `AMP_CURRENT_THREAD_ID` |
+| `qwen-code` | `QWEN_CODE=1` |
+| `crush` | `CRUSH=1` |
+| `auggie` | `AUGMENT_AGENT=1` |
+| `kiro` | `AGENT_CONTEXT_OUT`, `AGENT_DISPLAY_OUT` |
+| `qoder` | `QODER_AGENT` |
+| `openhands` | `AI_AGENT=openhands` |
+| `devin` | `AI_AGENT` starting with `devin_` |
+| `openclaw` | `OPENCLAW_SHELL=exec` |
+| `copilot-vscode` | `COPILOT_AGENT=1` |
 
 Some agents are covered from their documentation or source only, without a check in a live session of the agent:
 
 - `windsurf`: the variable is known from user reports, not from official documentation, and Cascade has since been replaced by Devin Local, which may not set it.
 - `warp`: the variable is set for runs started through the agent driver (`oz agent run` and cloud runs). No variable was found for commands the interactive Warp Agent runs, so those are not detected.
-- `cline`: the variable is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. Cline running outside VS Code sets no variable.
+- `cline`: `CLINE_ACTIVE` is set on the VS Code terminals Cline opens, so a build you type yourself in one of those terminals also counts as started by Cline. `CLINE_WRAPPER_PATH` is set by the launcher of the npm Cline CLI, so other installs of the CLI and the SDK have no marker.
+- `amp`: found in the source of an older Amp release, which also sets `CLAUDECODE` (hence `amp` wins over `claude-code`); current releases still contain the variable name.
+- `qwen-code`: documented and set by its shell tool.
+- `crush`: set by its shell, for commands and hooks.
+- `auggie`: documented for the commands Auggie runs.
+- `kiro`: documented for the shell commands the Kiro CLI agent runs; `kiro` wins over `amazon-q`.
+- `qoder`: documented for the terminals its agent runs, so a build you type in one of them also counts.
+- `openhands`: set by the OpenHands SDK unless `AI_AGENT` already has a value.
+- `devin`: documented in the Devin CLI changelog, unless `AI_AGENT` already has a value.
+- `openclaw`: documented for the commands of its `exec` tool; commands you type with `!` are not counted.
+- `copilot-vscode`: set on the agent terminals of GitHub Copilot in VS Code, so a build you type in one of them also counts.
 - Gemini Code Assist agent mode in VS Code runs the Gemini CLI, so its builds are expected to be detected as `gemini-cli`. Agent mode in IntelliJ has no known variable.
 - Continue sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=continue`.
 - Aider sets no variable on the commands it runs, so it cannot be detected. Name it with `MVN_DING_AGENT=aider`.
