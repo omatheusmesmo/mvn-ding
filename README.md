@@ -77,11 +77,27 @@ ding.agents.codex=desktop-off
 | `ding.slow-build-threshold` | Positive ISO-8601 duration, such as `PT2M` | Disabled | `MVN_DING_SLOW_BUILD_THRESHOLD` |
 | `ding.detail` | `short`, `full` | `full` | `MVN_DING_DETAIL` |
 | `ding.history` | `on`, `off` | `on` | `MVN_DING_HISTORY` |
-| `ding.agents.<name>` | `on`, `off`, `desktop-off` | `desktop-off` for a detected agent | None; configure in `.mvn/ding.properties` |
+| `ding.agents` | `on`, `off`, `desktop-off` | `desktop-off` | `MVN_DING_AGENTS` |
+| `ding.agents.<name>` | `on`, `off`, `desktop-off` | The value of `ding.agents` | None; configure in `.mvn/ding.properties` |
 
-Settings take precedence in this order: Maven user properties (`-Dding.*`), environment variables, then `.mvn/ding.properties`. Agent policy keys are read from `.mvn/ding.properties` only. Invalid values are ignored.
+Settings take precedence in this order: Maven user properties (`-Dding.*`), environment variables, then `.mvn/ding.properties`. Per-agent `ding.agents.<name>` keys are read from `.mvn/ding.properties` only. Invalid values are ignored.
 
-In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents default to `desktop-off`: desktop delivery is disabled, while failure and slow-build terminal lines remain enabled. Set `ding.agents.<name>=on` to enable desktop notifications for that agent, or `off` to silence all output. `ding.mode=on` and `ding.mode=off` override agent policy.
+In `auto` mode, builds outside a detected agent receive desktop notifications and sounds. Detected agents follow `ding.agents`, which defaults to `desktop-off`: desktop delivery is disabled, while failure and slow-build terminal lines remain enabled. `on` enables desktop notifications and `off` silences all output. A `ding.agents.<name>` key wins over `ding.agents`, whichever source each one comes from. `ding.mode=on` and `ding.mode=off` override agent policy.
+
+To turn notifications on for all agents, including `unknown` ones and names set with the override described below:
+
+```properties
+ding.agents=on
+```
+
+To turn them on for all agents except one:
+
+```properties
+ding.agents=on
+ding.agents.codex=desktop-off
+```
+
+For a single build, use `-Dding.agents=on`. It is not the same as `-Dding.agent=<name>`, which says which agent is running.
 
 The recognized agents and their markers are:
 
@@ -182,7 +198,7 @@ Before notifying, mvn-ding looks at the environment variables of the Maven proce
 | WSL | `WSL_DISTRO_NAME` or `WSL_INTEROP` set | Sent to Windows through `powershell.exe` | Same |
 | Headless Linux | None of `DISPLAY`, `WAYLAND_DISPLAY` or `DBUS_SESSION_BUS_ADDRESS` set | Skipped | Still skipped: there is no desktop to reach |
 
-The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on` or `.mvn/ding.properties`. Enabling an agent with `ding.agents.<name>=on` does not override these rules. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
+The rows are checked from the top: for example, a CI job or an SSH session inside WSL is skipped unless `ding.mode=on`. `ding.mode=on` can come from `-Dding.mode=on`, `MVN_DING_MODE=on` or `.mvn/ding.properties`. Enabling agents with `ding.agents=on` or `ding.agents.<name>=on` does not override these rules; only `ding.mode=on` does, as in the table. The WSL route needs Windows interop with `powershell.exe` on the `PATH`, and is covered by fake-runner tests only, not on a real WSL host.
 
 ## Using mvn-ding with output-rewriting extensions
 

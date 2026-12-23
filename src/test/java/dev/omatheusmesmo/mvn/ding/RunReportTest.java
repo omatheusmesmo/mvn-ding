@@ -71,7 +71,7 @@ class RunReportTest {
     private RunReport report(
             DingDetail detail, boolean history, List<String> goals, List<String> profiles, Optional<String> agent) {
         DingConfig config =
-                new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history);
+                new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), detail, history, AgentPolicy.DESKTOP_OFF);
         return new RunReport(config, directory.resolve("project"), goals, profiles, agent);
     }
 

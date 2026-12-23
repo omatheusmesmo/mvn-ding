@@ -10,17 +10,19 @@ public record DingConfig(
         Optional<Duration> slowBuildThreshold,
         Map<String, AgentPolicy> agentPolicies,
         DingDetail detail,
-        boolean history) {
+        boolean history,
+        AgentPolicy defaultAgentPolicy) {
 
     public DingConfig {
         agentPolicies = Map.copyOf(agentPolicies);
     }
 
     public static DingConfig defaults() {
-        return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true);
+        return new DingConfig(DingMode.AUTO, true, Optional.empty(), Map.of(), DingDetail.FULL, true,
+                AgentPolicy.DESKTOP_OFF);
     }
 
     public AgentPolicy policyFor(String agent) {
-        return agentPolicies.getOrDefault(agent, AgentPolicy.DESKTOP_OFF);
+        return agentPolicies.getOrDefault(agent, defaultAgentPolicy);
     }
 }
