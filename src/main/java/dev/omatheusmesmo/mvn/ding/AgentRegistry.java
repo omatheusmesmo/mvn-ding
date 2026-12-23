@@ -3,6 +3,7 @@ package dev.omatheusmesmo.mvn.ding;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.AMAZON_Q;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.ANTIGRAVITY;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLAUDE_CODE;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.CLINE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
@@ -42,7 +43,8 @@ final class AgentRegistry {
             agent(MISTRAL_VIBE, "VIBE_SESSION"),
             agent(GROK_BUILD, "GROK_AGENT").requiring("1"::equals),
             agent(WINDSURF, "WINDSURF_CASCADE_TERMINAL"),
-            agent(WARP, "OZ_HARNESS").requiring("oz"::equals));
+            agent(WARP, "OZ_HARNESS").requiring("oz"::equals),
+            agent(CLINE, "CLINE_ACTIVE").requiring("true"::equals));
 
     private AgentRegistry() {
     }
