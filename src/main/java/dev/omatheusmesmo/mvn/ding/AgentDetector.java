@@ -15,6 +15,7 @@ public final class AgentDetector {
     public static final String CURSOR = "cursor";
     public static final String GEMINI_CLI = "gemini-cli";
     public static final String COPILOT_CLI = "copilot-cli";
+    public static final String GOOSE = "goose";
     public static final String UNKNOWN = "unknown";
 
     public static final String OVERRIDE_PROPERTY = "ding.agent";

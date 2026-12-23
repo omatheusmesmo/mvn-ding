@@ -5,6 +5,7 @@ import static dev.omatheusmesmo.mvn.ding.AgentDetector.CODEX;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.COPILOT_CLI;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.CURSOR;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.GEMINI_CLI;
+import static dev.omatheusmesmo.mvn.ding.AgentDetector.GOOSE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.KILO;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.OPENCODE;
 import static dev.omatheusmesmo.mvn.ding.AgentDetector.UNKNOWN;
@@ -65,6 +66,11 @@ class AgentDetectorTest {
     }
 
     @Test
+    void detectsGoose() {
+        assertEquals(GOOSE, AgentDetector.detect(Map.of("GOOSE_TERMINAL", "1")).orElseThrow());
+    }
+
+    @Test
     void detectsKiloBeforeOpencode() {
         Map<String, String> environment = Map.of("OPENCODE", "1", "KILO", "1");
 
@@ -94,7 +100,8 @@ class AgentDetectorTest {
             "codex, codex",
             "cursor, cursor",
             "gemini-cli, gemini-cli",
-            "copilot-cli, copilot-cli"
+            "copilot-cli, copilot-cli",
+            "goose, goose"
     })
     void genericMarkersMapToCanonicalNames(String value, String expected) {
         assertEquals(expected, AgentDetector.detect(Map.of("AI_AGENT", value)).orElseThrow());
@@ -146,6 +153,12 @@ class AgentDetectorTest {
         Map<String, String> environment = Map.of("GEMINI_API_KEY", "key", "OPENCODE_ZELLIJ_COOLDOWN_MS", "10", "SSH_AGENT_PID", "1");
 
         assertTrue(AgentDetector.detect(environment).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GOOSE_PROVIDER", "GOOSE_MODEL"})
+    void configurationVariablesAreNotMarkers(String variable) {
+        assertTrue(AgentDetector.detect(Map.of(variable, "1")).isEmpty());
     }
 
     @Test

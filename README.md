@@ -91,6 +91,7 @@ The recognized agents and their markers are:
 | `cursor` | `CURSOR_AGENT`, `CURSOR_CONVERSATION_ID` |
 | `gemini-cli` | `GEMINI_CLI` |
 | `copilot-cli` | `COPILOT_CLI` |
+| `goose` | `GOOSE_TERMINAL` |
 
 The agent is decided by the first of these that applies:
 
